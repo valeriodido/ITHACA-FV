@@ -62,6 +62,14 @@ namespace ITHACAutilities
 {
 
 //--------------------------------------------------------------------------
+/// Alias used to block template deduction when we use multiple
+/// arguments of the same Type in a templated function. Used to 
+/// avoid ambiguity and allow easy conversion. 
+/// I think in C++20 this can be replaced 
+template<typename T>
+using NonDeduced = typename Field<T>::value_type;
+
+//--------------------------------------------------------------------------
 /// Assign internal field
 ///
 /// @param[in,out]  field  Field to which assign the internal field
@@ -108,184 +116,111 @@ void assignIF(GeometricField<Type, fvPatchField, volMesh>& field,
 ///
 void assignONE(volScalarField& s, List<label>& L);
 
+//--------------------------------------------------------------------------
+/// @brief Assign a Field<Type> to a boundary patch.
+///
+/// @param[in,out]  field  Field to which assign the internal field
+/// @param          patchi The index of the patch where you want to assign
+/// @param          value_field The Field of values to assign
+///
+template <class Type, template <class> class PatchField, class GeoMesh>
+void assignPatchValue(GeometricField<Type, PatchField, GeoMesh>& field,
+    const label patchi, const Field<Type>& value_field);
 
 //--------------------------------------------------------------------------
-/// Assign uniform Boundary Condition to a volScalarField
+/// @brief Assign a Eigen::Ref to a boundary patch, changing its values
 ///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  value   The value you want to assign (it must be a double).
+/// @param[in,out]  field  Field to which assign the internal field
+/// @param          patchi The index of the patch where you want to assign
+/// @param          values The Eigen::Ref of values to assign
 ///
-void assignBC(GeometricField<scalar, fvPatchField, volMesh>& s, label BC_ind,
-              double value);
+template <class Type, template <class> class PatchField, class GeoMesh>
+void assignPatchValue(GeometricField<Type, PatchField, GeoMesh>& field,
+    const label patchi,
+    const Eigen::Ref<const Eigen::VectorXd>& values);
 
 //--------------------------------------------------------------------------
-/// Assign Boundary Condition to a volScalarField
+/// @brief Assigns a uniform value to a boundary patch, changing its values
+/// The NonDeduced<Type> is used to avoid ambiguity in type deduction, so
+/// that easy conversion is allowed.
 ///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  valueVec   The value you want to assign (it must be an Eigen MatrixXd).
+/// @param[in,out]  field  Field to which assign the internal field
+/// @param          patchi The index of the patch where you want to assign
+/// @param          value  The value you want to assign
 ///
-void assignBC(GeometricField<scalar, fvPatchField, volMesh>& s, label BC_ind,
-              Eigen::MatrixXd valueVec);
+template <class Type, template <class> class PatchField, class GeoMesh>
+void assignPatchValue(GeometricField<Type, PatchField, GeoMesh>& field,
+    const label patchi, const NonDeduced<Type>& value);
 
-//--------------------------------------------------------------------------
-/// Assign Boundary Condition to a volScalarField
+/// @brief Assigns the value to a (parametric) boundary patch.
+/// Handles mixed types, where the refValue is set to the value given
+/// Returns an error for fixedGradients and similar, as these should be set
+/// using the appropriate function (assignBCGradient)
 ///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  valueList   The value you want to assign (it must be a list of doubles).
-///
-void assignBC(GeometricField<scalar, fvPatchField, volMesh>& s, label BC_ind,
-              List<double> valueList);
-//--------------------------------------------------------------------------
-/// Assign Boundary Condition to a pointVectorField
-///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  valueList   The value you want to assign (it must be a list of doubles).
-///
+/// @param[in,out]  field  Field to which assign the internal field
+/// @param          patchi The index of the patch where you want to assign
+/// @param          value  The value you want to assign
+template <class Type, template <class> class PatchField>
+void assignBCValue(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi, const Field<Type>& value);
 
-void assignBC(GeometricField<vector, pointPatchField, pointMesh>& s,
-              label BC_ind,
-              List<double> valueList);
+/// @brief Assigns the value to a (parametric) boundary patch.
+/// Handles mixed types, where the refValue is set to the value given
+/// Returns an error for fixedGradients and similar, as these should be set
+/// using the appropriate function (assignBCGradient).
+/// Takes a Eigen::Ref as input
+///
+/// @param[in,out]  field  Field to which assign the internal field
+/// @param          patchi The index of the patch where you want to assign
+/// @param          value  The value you want to assign
+template <class Type, template <class> class PatchField>
+void assignBCValue(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi,
+    const Eigen::Ref<const Eigen::VectorXd>& value);
 
-//--------------------------------------------------------------------------
-/// Assign Boundary Condition to a volVectorField
+/// @brief Assigns the value to a (parametric) boundary patch.
+/// Handles mixed types, where the refValue is set to the value given
+/// Returns an error for fixedGradients and similar, as these should be set
+/// using the appropriate function (assignBCGradient)
 ///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  value   The value you want to assign (it must be an OpenFOAM vector).
-///
-void assignBC(GeometricField<vector, fvPatchField, volMesh>& s, label BC_ind,
-              vector value);
+/// Takes a NonDeduced<Type> as input
+/// @param[in,out]  field  Field to which assign the internal field
+/// @param          patchi The index of the patch where you want to assign
+/// @param          value  The value you want to assign
+template <class Type, template <class> class PatchField>
+void assignBCValue(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi, const NonDeduced<Type>& value);
 
-//--------------------------------------------------------------------------
-/// Assign Boundary Condition to a pointVectorField
+/// @brief Assigns the gradient to a boundary patch. To be used
+/// on fixedGradient and similar boundary condtions.
 ///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  value   The value you want to assign (it must be an OpenFOAM vector).
-///
-void assignBC(GeometricField<vector, pointPatchField, pointMesh>& s,
-              label BC_ind,
-              vector value);
+/// @param[in,out]  field  Field to which the gradient is assigned
+/// @param          patchi The index of the patch where you want to assign
+/// @param          grads  The gradient you want to assign
+template <class Type, template <class> class PatchField>
+void assignBCGradient(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi, const Field<Type>& grads);
 
-//--------------------------------------------------------------------------
-/// Assign Boundary Condition to a volTensorField
-///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  value   The value you want to assign (it must be an OpenFOAM tensor).
-///
-void assignBC(GeometricField<tensor, fvPatchField, volMesh>& s, label BC_ind,
-              tensor value);
+/// @brief Assigns the gradient to a boundary patch. To be used
+/// on fixedGradient and similar boundary condtions.
+/// Takes a Eigen::Ref as input
+/// @param[in,out]  field  Field to which the gradient is assigned
+/// @param        patchi The index of the patch where you want to assign
+/// @param          grads  The gradient you want to assign
+template <class Type, template <class> class PatchField>
+void assignBCGradient(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi,
+    const Eigen::Ref<const Eigen::VectorXd>& grads);
 
-//--------------------------------------------------------------------------
-/// Assign Boundary Condition to a volVectorField
-///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  valueVec   The value you want to assign (it must be an Eigen MatrixXd).
-///
-void assignBC(GeometricField<vector, fvPatchField, volMesh>& s, label BC_ind,
-              Eigen::MatrixXd valueVec);
-
-//--------------------------------------------------------------------------
-/// Assign Boundary Condition to a volTensorField
-///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  valueVec   The value you want to assign (it must be an Eigen MatrixXd).
-///
-void assignBC(GeometricField<tensor, fvPatchField, volMesh>& s, label BC_ind,
-              Eigen::MatrixXd valueVec);
-
-//--------------------------------------------------------------------------
-/// Assign Boundary Condition to a pointVectorField
-///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  valueVec   The value you want to assign (it must be an Eigen MatrixXd).
-///
-void assignBC(GeometricField<vector, pointPatchField, pointMesh>& s,
-              label BC_ind,
-              Eigen::MatrixXd valueVec);
-
-//--------------------------------------------------------------------------
-/// Assign Boundary Condition to a volVectorField
-///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  valueList   The value you want to assign (it must be a list of vectors).
-///
-void assignBC(GeometricField<vector, fvPatchField, volMesh>& s, label BC_ind,
-              List<vector> valueList);
-
-//--------------------------------------------------------------------------
-/// Assign Boundary Condition to a pointVectorField
-///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  valueList   The value you want to assign (it must be a list of doubles).
-///
-void assignBC(GeometricField<vector, pointPatchField, pointMesh>& s,
-              label BC_ind,
-              List<vector> valueList);
-
-//--------------------------------------------------------------------------
-/// Assign Boundary Condition to a volTensorField
-///
-/// @param[in]  s       field where you want to assign the BC.
-/// @param[in]  BC_ind  The BC index.
-/// @param[in]  valueList   The value you want to assign (it must be a list of tensors).
-///
-void assignBC(GeometricField<tensor, fvPatchField, volMesh>& s, label BC_ind,
-              List<tensor> valueList);
-
-//------------------------------------------------------------------------------
-/// @brief      Assign Boundary Condition to a surfaceField
-///
-/// @param      field   field where you want to assign the BC.
-/// @param[in]  BC_ind  The bc ind
-/// @param      value   you want to assign (it must be column matrix).
-///
-/// @tparam     Type    Type of field (vector or scalar)
-///
-void assignBC(GeometricField<scalar, fvsPatchField, surfaceMesh>& field,
-              label BC_ind, Eigen::MatrixXd value);
-
-void assignBC(GeometricField<vector, fvsPatchField, surfaceMesh>& field,
-              label BC_ind, Eigen::MatrixXd value);
-
-//------------------------------------------------------------------------------
-/// @brief      Assign Boundary Condition to a surfaceField
-///
-/// @param      field   field where you want to assign the BC.
-/// @param[in]  BC_ind  The bc ind
-/// @param      value   you want to assign (it must be a list of double or vector).
-///
-/// @tparam     Type    Type of field (vector or scalar)
-///
-template<typename Type>
-void assignBC(GeometricField<Type, fvsPatchField, surfaceMesh>& field,
-              label BC_ind, List<Type>& value);
-
-
-
-//------------------------------------------------------------------------------
-/// @brief      Assign Boundary Condition to a surfaceField
-///
-/// @param      field   field where you want to assign the BC.
-/// @param[in]  BC_ind  The bc ind
-/// @param      value   you want to assign (it must be a double or vector).
-///
-/// @tparam     Type    Type of field (vector or scalar)
-///
-template<typename Type>
-void assignBC(GeometricField<Type, fvsPatchField, surfaceMesh>& field,
-              label BC_ind, Type& value);
-
+/// @brief Assigns the gradient to a boundary patch. To be used
+/// on fixedGradient and similar boundary condtions.
+/// Takes a NonDeduced<Type> as input
+/// @param[in,out]  field  Field to which the gradient is assigned
+/// @param        patchi The index of the patch where you want to assign
+/// @param          grads  The gradient you want to assign
+template <class Type, template <class> class PatchField>
+void assignBCGradient(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi, const NonDeduced<Type>& grads);
 
 //--------------------------------------------------------------------------
 /// Change all Neumann boundary conditions to Dirichlet boundary conditions
@@ -297,9 +232,7 @@ void assignBC(GeometricField<Type, fvsPatchField, surfaceMesh>& field,
 ///
 template<typename Type>
 void changeNeumann2Dirichlet(GeometricField<Type, fvPatchField, volMesh>&
-                             field,
-                             Type& value);
-
+                             field, Type& value);
 
 //--------------------------------------------------------------------------
 /// Assign zero internal field.

@@ -27,6 +27,44 @@ License
 namespace ITHACAutilities
 {
 
+namespace
+{
+    template <class Type>
+    void setGradient(fixedGradientFvPatchField<Type>& pf, const Field<Type>& grad)
+    {
+        pf.gradient() = grad;
+        // For fixedFluxPressure type, the gradient must be registered at the current timeStep
+        if constexpr (std::is_same_v<Type, scalar>)
+        {
+            if (isA<fixedFluxPressureFvPatchScalarField>(pf))
+            {
+                // Maybe there is a better way than dynamic casting?
+                // This is needed because pf is still a reference to the base gradient class
+                fixedFluxPressureFvPatchScalarField& ffp = refCast<fixedFluxPressureFvPatchScalarField>(pf);
+                ffp.updateSnGrad(grad);
+                ffp.evaluate();
+            }
+        }
+    }
+
+    // This may be temporary, maybe a better fix relies on an updated foam2Eigen
+    template <class Type>
+    Field<Type> eigenToField(const Eigen::Ref<const Eigen::VectorXd>& values,
+        const label size)
+    {
+        constexpr label nComponents = pTraits<Type>::nComponents;
+        if (values.size() != size * nComponents)
+        {
+            FatalErrorInFunction
+                << "The size of the Eigen vector is not compatible with the number of components of the field"
+                << exit(FatalError);
+        }
+        Field<Type> out(size);
+        Eigen::Map<Eigen::VectorXd>(reinterpret_cast<scalar*>(out.data()), size * nComponents) = values;
+        return out;
+    }
+}
+
 template<typename Type>
 void assignIF(GeometricField<Type, fvPatchField, volMesh>& s,
               Type value)
@@ -77,565 +115,279 @@ void assignONE(volScalarField& s, List<label>& L)
     }
 }
 
-void assignBC(GeometricField<scalar, fvPatchField, volMesh>& s, label BC_ind,
-              double value)
+template <class Type, template <class> class PatchField, class GeoMesh>
+void assignPatchValue(GeometricField<Type, PatchField, GeoMesh>& field,
+    const label patchi, const Field<Type>& value_field)
 {
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    List<double> valueList(sizeBC);
-
-    for (label i = 0; i < sizeBC; i++)
+    if (field.boundaryField()[patchi].size() != value_field.size())
     {
-        valueList[i] = value;
+        FatalErrorInFunction
+            << "The size of the field given to assignPatchValue is not equal to the size of the patch "
+            << field.mesh().boundary()[patchi].name()
+            << exit(FatalError);
     }
-
-    assignBC(s, BC_ind, valueList);
+    if constexpr (std::is_same_v<GeoMesh, volMesh>)
+    {
+        fvPatchField<Type>& pf = field.boundaryFieldRef()[patchi];
+        pf == value_field;
+        // Update the gradient of the patch after the value update
+        if (isA<fixedGradientFvPatchField<Type>>(pf))
+        {
+            const Field<Type> grad(
+                (value_field - pf.patchInternalField()) * pf.patch().deltaCoeffs());
+            setGradient(refCast<fixedGradientFvPatchField<Type>>(pf), grad);
+        }
+        else if (isA<mixedFvPatchField<Type>>(pf))
+        {
+            // This should make future correctBoundaryConditions() calls safe
+            refCast<mixedFvPatchField<Type>>(pf).refValue() == value_field;
+        }
+    } else if constexpr (std::is_same_v<GeoMesh, surfaceMesh>)
+    {
+        field.boundaryFieldRef()[patchi] == value_field;
+    } else if constexpr (std::is_same_v<GeoMesh, pointMesh>)
+    {
+        field.boundaryField()[patchi].setInInternalField(field.primitiveFieldRef(), value_field);
+    }
 }
 
-void assignBC(GeometricField<scalar, fvPatchField, volMesh>& s, label BC_ind,
-              Eigen::MatrixXd valueVec)
+
+// Explicit template instantiations, add if needed. Maybe a macro?
+template void assignPatchValue(GeometricField<scalar, fvPatchField, volMesh>& field,
+    const label patchi, const Field<scalar>& value_field);
+template void assignPatchValue(GeometricField<vector, fvPatchField, volMesh>& field,
+    const label patchi, const Field<vector>& value_field);
+template void assignPatchValue(GeometricField<tensor, fvPatchField, volMesh>& field,
+    const label patchi, const Field<tensor>& value_field);
+
+template void assignPatchValue(GeometricField<scalar, fvsPatchField, surfaceMesh>& field,
+    const label patchi, const Field<scalar>& value_field);
+template void assignPatchValue(GeometricField<vector, fvsPatchField, surfaceMesh>& field,
+    const label patchi, const Field<vector>& value_field);
+template void assignPatchValue(GeometricField<tensor, fvsPatchField, surfaceMesh>& field,
+    const label patchi, const Field<tensor>& value_field);
+
+template void assignPatchValue(GeometricField<scalar, pointPatchField, pointMesh>& field,
+    const label patchi, const Field<scalar>& value_field);
+template void assignPatchValue(GeometricField<vector, pointPatchField, pointMesh>& field,
+    const label patchi, const Field<vector>& value_field);
+template void assignPatchValue(GeometricField<tensor, pointPatchField, pointMesh>& field,
+    const label patchi, const Field<tensor>& value_field);
+
+
+template <class Type, template <class> class PatchField, class GeoMesh>
+void assignPatchValue(GeometricField<Type, PatchField, GeoMesh>& field,
+    const label patchi,
+    const Eigen::Ref<const Eigen::VectorXd>& values)
 {
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    M_Assert(sizeBC == valueVec.size(),
-             "The size of the given values matrix has to be equal to the dimension of the boundaryField");
-    List<double> valueList(sizeBC);
-
-    for (label i = 0; i < sizeBC; i++)
+    if (field.boundaryField()[patchi].size() * pTraits<Type>::nComponents != values.size())
     {
-        valueList[i] = valueVec(i);
+        FatalErrorInFunction
+            << "The size of the Eigen vector given to assignPatchValue is not equal to the size of the patch "
+            << field.mesh().boundary()[patchi].name()
+            << exit(FatalError);
     }
-
-    assignBC(s, BC_ind, valueList);
+    assignPatchValue(field, patchi, eigenToField<Type>(values, field.boundaryField()[patchi].size()));
 }
 
-// Assign a BC for a scalar field
-void assignBC(GeometricField<scalar, fvPatchField, volMesh>& s, label BC_ind,
-              List<double> valueList)
+// Explicit template instantiations, as above
+template void assignPatchValue(GeometricField<scalar, fvPatchField, volMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& values);
+template void assignPatchValue(GeometricField<vector, fvPatchField, volMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& values);
+template void assignPatchValue(GeometricField<tensor, fvPatchField, volMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& values);
+
+template void assignPatchValue(GeometricField<scalar, fvsPatchField, surfaceMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& values);
+template void assignPatchValue(GeometricField<vector, fvsPatchField, surfaceMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& values);
+template void assignPatchValue(GeometricField<tensor, fvsPatchField, surfaceMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& values);
+
+template void assignPatchValue(GeometricField<scalar, pointPatchField, pointMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& values);
+template void assignPatchValue(GeometricField<vector, pointPatchField, pointMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& values);
+template void assignPatchValue(GeometricField<tensor, pointPatchField, pointMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& values);
+
+
+template <class Type, template <class> class PatchField, class GeoMesh>
+void assignPatchValue(GeometricField<Type, PatchField, GeoMesh>& field,
+    const label patchi, const NonDeduced<Type>& value)
 {
-    word typeBC = s.boundaryField()[BC_ind].type();
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    M_Assert(sizeBC == valueList.size(),
-             "The size of the given values list has to be equal to the dimension of the boundaryField");
-    ITHACAparameters* para(ITHACAparameters::getInstance());
+    const Field<Type> value_field(field.boundaryField()[patchi].size(), value);
+    assignPatchValue(field, patchi, value_field);
+}
 
-    if (typeBC == "fixedGradient")
-    {
-        fixedGradientFvPatchScalarField& Tpatch =
-            refCast<fixedGradientFvPatchScalarField>(s.boundaryFieldRef()[BC_ind]);
-        scalarField& gradTpatch = Tpatch.gradient();
-        forAll(gradTpatch, faceI)
-        {
-            double value = valueList[faceI];
-            gradTpatch[faceI] = value;
-        }
-    }
-    else if (typeBC == "freestream")
-    {
-        for (label i = 0; i < sizeBC; i++)
-        {
-            double value = valueList[i];
-            s.boundaryFieldRef()[BC_ind][i] = value;
-        }
+// Explicit template instantiations, as above
+template void assignPatchValue(GeometricField<scalar, fvPatchField, volMesh>& field,
+    const label patchi, const NonDeduced<scalar>& value);
+template void assignPatchValue(GeometricField<vector, fvPatchField, volMesh>& field,
+    const label patchi, const NonDeduced<vector>& value);
+template void assignPatchValue(GeometricField<tensor, fvPatchField, volMesh>& field,
+    const label patchi, const NonDeduced<tensor>& value);
 
-        freestreamFvPatchField<scalar>& Tpatch =
-            refCast<freestreamFvPatchField<scalar >> (s.boundaryFieldRef()[BC_ind]);
-        scalarField& gradTpatch = Tpatch.freestreamValue();
-        forAll(gradTpatch, faceI)
-        {
-            double value = valueList[faceI];
-            gradTpatch[faceI] = value;
-        }
+template void assignPatchValue(GeometricField<scalar, fvsPatchField, surfaceMesh>& field,
+    const label patchi, const NonDeduced<scalar>& value);
+template void assignPatchValue(GeometricField<vector, fvsPatchField, surfaceMesh>& field,
+    const label patchi, const NonDeduced<vector>& value);
+template void assignPatchValue(GeometricField<tensor, fvsPatchField, surfaceMesh>& field,
+    const label patchi, const NonDeduced<tensor>& value);
+
+template void assignPatchValue(GeometricField<scalar, pointPatchField, pointMesh>& field,
+    const label patchi, const NonDeduced<scalar>& value);
+template void assignPatchValue(GeometricField<vector, pointPatchField, pointMesh>& field,
+    const label patchi, const NonDeduced<vector>& value);
+template void assignPatchValue(GeometricField<tensor, pointPatchField, pointMesh>& field,
+    const label patchi, const NonDeduced<tensor>& value);
+
+
+template <class Type, template <class> class PatchField>
+void assignBCValue(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi, const Field<Type>& value)
+{
+    fvPatchField<Type>& pf = field.boundaryFieldRef()[patchi];
+    // Size check
+    if (pf.size() != value.size())
+    {
+        FatalErrorInFunction
+            << "The size of the field given to assignBCValue is not equal to the size of the patch "
+            << field.mesh().boundary()[patchi].name()
+            << exit(FatalError);
     }
-    else if (typeBC == "empty" || typeBC == "zeroGradient")
-    {}
+
+    if (isA<fixedGradientFvPatchField<Type>>(pf))
+    {
+        FatalErrorInFunction
+            << "The patch " << pf.patch().name() << " is a fixedGradient (or derived) type. "
+            << "You tried to assign a value with assignBCValue, which is not allowed. "
+            << "If you want to assign a gradient, use assignBCGradient instead."
+            << exit(FatalError);
+    }
+    // Handling of mixed types
+    else if (isA<mixedFvPatchField<Type>>(pf))
+    {
+        // Cast the possibly derived patch field to mixedFvPatchField to access the refValue
+        refCast<mixedFvPatchField<Type>>(pf).refValue() = value;
+        pf == value;
+    }
+
     else
     {
-        try
-        {
-            if (typeBC != "fixedGradient" && typeBC != "freestream" && typeBC != "empty"
-                    && typeBC != "zeroGradient" && typeBC != "fixedValue" && typeBC != "calculated"
-                    && typeBC != "fixedFluxPressure" && typeBC != "processor"
-                    && typeBC != "nutkWallFunction" && typeBC != "mixedEnergy")
-            {
-                word message = "Pay attention, your typeBC " + typeBC + " for " + s.name() +
-                " is not included into the developed ones. Your BC will be treated as a classical fixedValue.";
-                throw (message);
-            }
-        }
-        catch (const word message)
-        {
-            if (para->warnings)
-            {
-                WarningInFunction << message << endl;
-            }
-        }
-
-        for (label i = 0; i < sizeBC; i++)
-        {
-            double value = valueList[i];
-            s.boundaryFieldRef()[BC_ind][i] = value;
-        }
+        assignPatchValue(field, patchi, value);
     }
 }
 
-void assignBC(GeometricField<vector, fvPatchField, volMesh>& s, label BC_ind,
-              vector value)
+// Explicit template instantiations for assignBCValue.
+template void assignBCValue(GeometricField<scalar, fvPatchField, volMesh>& field,
+    const label patchi, const Field<scalar>& value);
+template void assignBCValue(GeometricField<vector, fvPatchField, volMesh>& field,
+    const label patchi, const Field<vector>& value);
+template void assignBCValue(GeometricField<tensor, fvPatchField, volMesh>& field,
+    const label patchi, const Field<tensor>& value);
+
+
+template <class Type, template <class> class PatchField>
+void assignBCValue(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& value)
 {
-    M_Assert(value.size() == 3,
-             "The size of the given vector has to be equal to 3 for the 3 components");
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    List<vector> valueList(sizeBC);
-
-    for (label i = 0; i < sizeBC; i++)
-    {
-        valueList[i] = value;
-    }
-
-    assignBC(s, BC_ind, valueList);
+    assignBCValue(field, patchi, eigenToField<Type>(value, field.boundaryField()[patchi].size()));
 }
 
-void assignBC(GeometricField<tensor, fvPatchField, volMesh>& s, label BC_ind,
-              tensor value)
+// Explicit template instantiations for assignBCValue with Eigen vector.
+template void assignBCValue(GeometricField<scalar, fvPatchField, volMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& value);
+template void assignBCValue(GeometricField<vector, fvPatchField, volMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& value);
+template void assignBCValue(GeometricField<tensor, fvPatchField, volMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& value);
+
+
+template <class Type, template <class> class PatchField>
+void assignBCValue(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi, const NonDeduced<Type>& value)
 {
-    M_Assert(value.size() == 9,
-             "The size of the given vector has to be equal to 3x3 for the 3x3 components");
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    List<tensor> valueList(sizeBC);
-
-    for (label i = 0; i < sizeBC; i++)
-    {
-        valueList[i] = value;
-    }
-
-    assignBC(s, BC_ind, valueList);
+    const Field<Type> value_field(field.boundaryField()[patchi].size(), value);
+    assignBCValue(field, patchi, value_field);
 }
 
-void assignBC(GeometricField<vector, fvPatchField, volMesh>& s, label BC_ind,
-              Eigen::MatrixXd valueVec)
+// Explicit template instantiations for assignBCValue with NonDeduced
+template void assignBCValue(GeometricField<scalar, fvPatchField, volMesh>& field,
+    const label patchi, const NonDeduced<scalar>& value);
+template void assignBCValue(GeometricField<vector, fvPatchField, volMesh>& field,
+    const label patchi, const NonDeduced<vector>& value);
+template void assignBCValue(GeometricField<tensor, fvPatchField, volMesh>& field,
+    const label patchi, const NonDeduced<tensor>& value);
+
+
+template <class Type, template <class> class PatchField>
+void assignBCGradient(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi, const Field<Type>& grads)
 {
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    M_Assert(sizeBC * 3 == valueVec.size(),
-             "The size of the given values matrix has to be equal to 3 times the dimension of the boundaryField");
-    List<vector> valueList(sizeBC);
-
-    for (label i = 0; i < sizeBC; i++)
+    fvPatchField<Type>& pf = field.boundaryFieldRef()[patchi];
+    // Size check
+    if (pf.size() != grads.size())
     {
-        for (label j = 0; j < 3; j++)
-        {
-            valueList[i].component(j) = valueVec(i * 3 + j);
-        }
+        FatalErrorInFunction
+            << "The size of the field given to assignBCGradient is not equal to the size of the patch "
+            << field.mesh().boundary()[patchi].name()
+            << exit(FatalError);
     }
-
-    assignBC(s, BC_ind, valueList);
+    if (isA<fixedGradientFvPatchField<Type>>(pf))
+    {
+        setGradient(refCast<fixedGradientFvPatchField<Type>>(pf), grads);
+    } else if (isA<mixedFvPatchField<Type>>(pf))
+    {
+        refCast<mixedFvPatchField<Type>>(pf).refGrad() = grads;
+    } else
+    {
+        FatalErrorInFunction
+            << "The patch " << pf.patch().name() << " is not a fixedGradient (or derived) type. "
+            << "You tried to assign a gradient with assignBCGradient, which is not allowed. "
+            << "If you want to assign a value, use assignBCValue instead."
+            << exit(FatalError);
+    }
 }
 
-void assignBC(GeometricField<tensor, fvPatchField, volMesh>& s, label BC_ind,
-              Eigen::MatrixXd valueVec)
+// Explicit template instantiations for assignBCGradient
+template void assignBCGradient(GeometricField<scalar, fvPatchField, volMesh>& field,
+    const label patchi, const Field<scalar>& grads);
+template void assignBCGradient(GeometricField<vector, fvPatchField, volMesh>& field,
+    const label patchi, const Field<vector>& grads);
+template void assignBCGradient(GeometricField<tensor, fvPatchField, volMesh>& field,
+    const label patchi, const Field<tensor>& grads);
+
+template <class Type, template <class> class PatchField>
+void assignBCGradient(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& grads)
 {
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    M_Assert(sizeBC * 9 == valueVec.size(),
-             "The size of the given values matrix has to be equal to 9 times the dimension of the boundaryField");
-    List<tensor> valueList(sizeBC);
-
-    for (label i = 0; i < sizeBC; i++)
-    {
-        for (label j = 0; j < 9; j++)
-        {
-            valueList[i].component(j) = valueVec(i * 9 + j);
-        }
-    }
-
-    assignBC(s, BC_ind, valueList);
+    assignBCGradient(field, patchi, eigenToField<Type>(grads, field.boundaryField()[patchi].size()));
 }
-void assignBC(GeometricField<vector, pointPatchField, pointMesh>& s,
-              label BC_ind,
-              Eigen::MatrixXd valueVec)
+
+// Explicit template instantiations for assignBCGradient with Eigen vector. Just volume and surface meshes.
+template void assignBCGradient(GeometricField<scalar, fvPatchField, volMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& grads);
+template void assignBCGradient(GeometricField<vector, fvPatchField, volMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& grads);
+template void assignBCGradient(GeometricField<tensor, fvPatchField, volMesh>& field,
+    const label patchi, const Eigen::Ref<const Eigen::VectorXd>& grads);
+
+template <class Type, template <class> class PatchField>
+void assignBCGradient(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi, const NonDeduced<Type>& grad)
 {
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    M_Assert(sizeBC * 3 == valueVec.size(),
-             "The size of the given values matrix has to be equal to 3 times the dimension of the boundaryField");
-    List<vector> valueList(sizeBC);
-
-    for (label i = 0; i < sizeBC; i++)
-    {
-        valueList[i].component(0) = valueVec(i * 3);
-        valueList[i].component(1) = valueVec(i * 3 + 1);
-        valueList[i].component(2) = valueVec(i * 3 + 2);
-    }
-
-    assignBC(s, BC_ind, valueList);
+    const Field<Type> grad_field(field.boundaryField()[patchi].size(), grad);
+    assignBCGradient(field, patchi, grad_field);
 }
 
-void assignBC(GeometricField<vector, pointPatchField, pointMesh>& s,
-              label BC_ind,
-              double value)
-{
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    List<double> valueList(sizeBC);
-
-    for (label i = 0; i < sizeBC; i++)
-    {
-        valueList[i] = value;
-    }
-
-    assignBC(s, BC_ind, valueList);
-}
-
-void assignBC(GeometricField<scalar, fvsPatchField, surfaceMesh>& s,
-              label BC_ind, Eigen::MatrixXd valueVec)
-{
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    M_Assert(sizeBC  == valueVec.rows() && valueVec.cols() == 1,
-             "The given matrix must be a column one with the size equal to 3 times the dimension of the boundaryField");
-    List<scalar> valueList(sizeBC);
-
-    for (label i = 0; i < sizeBC; i++)
-    {
-        valueList[i] = valueVec(i);
-    }
-
-    assignBC(s, BC_ind, valueList);
-}
-
-void assignBC(GeometricField<vector, fvsPatchField, surfaceMesh>& s,
-              label BC_ind, Eigen::MatrixXd valueVec)
-{
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    M_Assert(sizeBC * 3  == valueVec.rows() && valueVec.cols() == 1,
-             "The given matrix must be a column one with the size equal to the dimension of the boundaryField");
-    List<vector> valueList(sizeBC);
-
-    for (label i = 0; i < sizeBC; i++)
-    {
-        valueList[i].component(0) = valueVec(i * 3);
-        valueList[i].component(1) = valueVec(i * 3 + 1);
-        valueList[i].component(2) = valueVec(i * 3 + 2);
-    }
-
-    assignBC(s, BC_ind, valueList);
-}
-
-// Assign a BC for a vector field
-void assignBC(GeometricField<vector, fvPatchField, volMesh>& s, label BC_ind,
-              List<vector> valueList)
-{
-    word typeBC = s.boundaryField()[BC_ind].type();
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    M_Assert(sizeBC == valueList.size(),
-             "The size of the given values list has to be equal to the dimension of the boundaryField");
-    ITHACAparameters* para(ITHACAparameters::getInstance());
-
-    if (s.boundaryField()[BC_ind].type() == "fixedGradient")
-    {
-        Info << "This Feature is not implemented for this boundary condition" << endl;
-        exit(0);
-    }
-    else if (s.boundaryField()[BC_ind].type() == "freestream")
-    {
-        for (label i = 0; i < s.boundaryField()[BC_ind].size(); i++)
-        {
-            s.boundaryFieldRef()[BC_ind][i] = valueList[i];
-        }
-
-        freestreamFvPatchField<vector>& Tpatch =
-            refCast<freestreamFvPatchField<vector >> (s.boundaryFieldRef()[BC_ind]);
-        vectorField& gradTpatch = Tpatch.freestreamValue();
-        forAll(gradTpatch, faceI)
-        {
-            gradTpatch[faceI] = valueList[faceI];
-        }
-    }
-    else if (s.boundaryField()[BC_ind].type() == "empty"
-             || s.boundaryField()[BC_ind].type() == "zeroGradient")
-    {}
-    else
-    {
-        try
-        {
-            if (typeBC != "fixedGradient" && typeBC != "freestream" && typeBC != "empty"
-                    && typeBC != "zeroGradient" && typeBC != "fixedValue" && typeBC != "calculated"
-                    &&  typeBC != "processor")
-            {
-                word message = "Pay attention, your typeBC " + typeBC + " for " + s.name() +
-                " is not included into the developed ones. Your BC will be treated as a classical fixedValue.";
-                throw (message);
-            }
-        }
-        catch (const word message)
-        {
-            if (para->warnings)
-            {
-                WarningInFunction << message << endl;
-            }
-        }
-
-        for (label i = 0; i < sizeBC; i++)
-        {
-            s.boundaryFieldRef()[BC_ind][i] = valueList[i];
-        }
-    }
-}
-
-// Assign a BC for a point patch field
-void assignBC(GeometricField<vector, pointPatchField, pointMesh>& s,
-              label BC_ind,
-              List<vector> valueList)
-{
-    word typeBC = s.boundaryField()[BC_ind].type();
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    M_Assert(sizeBC == valueList.size(),
-             "The size of the given values list has to be equal to the dimension of the boundaryField");
-
-    if (s.boundaryField()[BC_ind].type() == "fixedGradient")
-    {
-        Info << "This Feature is not implemented for this boundary condition" << endl;
-        exit(0);
-    }
-    else if (s.boundaryField()[BC_ind].type() == "empty"
-             || s.boundaryField()[BC_ind].type() == "zeroGradient")
-    {}
-    else
-    {
-        try
-        {
-            if (typeBC != "fixedGradient" && typeBC != "freestream" && typeBC != "empty"
-                    && typeBC != "zeroGradient" && typeBC != "fixedValue" && typeBC != "calculated"
-                    &&  typeBC != "processor")
-            {
-                word message = "Pay attention, your typeBC " + typeBC + " for " + s.name() +
-                " is not included into the developed ones. Your BC will be treated as a classical fixedValue.";
-                throw (message);
-            }
-        }
-        catch (const word message)
-        {
-            cerr << "WARNING: " << message << endl;
-        }
-
-        for (label i = 0; i < sizeBC; i++)
-        {
-            s.boundaryFieldRef()[BC_ind].patchInternalField()()[i] == valueList[i];
-        }
-    }
-}
-// Assign a BC for a tensor field
-void assignBC(GeometricField<tensor, fvPatchField, volMesh>& s, label BC_ind,
-              List<tensor> valueList)
-{
-    word typeBC = s.boundaryField()[BC_ind].type();
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    M_Assert(sizeBC == valueList.size(),
-             "The size of the given values list has to be equal to the dimension of the boundaryField");
-    ITHACAparameters* para(ITHACAparameters::getInstance());
-
-    if (s.boundaryField()[BC_ind].type() == "fixedGradient")
-    {
-        Info << "This Feature is not implemented for this boundary condition" << endl;
-        exit(0);
-    }
-    else if (s.boundaryField()[BC_ind].type() == "freestream")
-    {
-        for (label i = 0; i < s.boundaryField()[BC_ind].size(); i++)
-        {
-            s.boundaryFieldRef()[BC_ind][i] = valueList[i];
-        }
-
-        freestreamFvPatchField<tensor>& Tpatch =
-            refCast<freestreamFvPatchField<tensor >> (s.boundaryFieldRef()[BC_ind]);
-        tensorField& gradTpatch = Tpatch.freestreamValue();
-        forAll(gradTpatch, faceI)
-        {
-            gradTpatch[faceI] = valueList[faceI];
-        }
-    }
-    else if (s.boundaryField()[BC_ind].type() == "empty"
-             || s.boundaryField()[BC_ind].type() == "zeroGradient")
-    {}
-    else
-    {
-        try
-        {
-            if (typeBC != "fixedGradient" && typeBC != "freestream" && typeBC != "empty"
-                    && typeBC != "zeroGradient" && typeBC != "fixedValue" && typeBC != "calculated"
-                    &&  typeBC != "processor")
-            {
-                word message = "Pay attention, your typeBC " + typeBC + " for " + s.name() +
-                " is not included into the developed ones. Your BC will be treated as a classical fixedValue.";
-                throw (message);
-            }
-        }
-        catch (const word message)
-        {
-            if (para->warnings)
-            {
-                WarningInFunction << message << endl;
-            }
-        }
-
-        for (label i = 0; i < sizeBC; i++)
-        {
-            s.boundaryFieldRef()[BC_ind][i] = valueList[i];
-        }
-    }
-}
-
-
-void assignBC(GeometricField<vector, pointPatchField, pointMesh>& s,
-              label BC_ind, vector value)
-{
-    M_Assert(value.size() == 3,
-             "The size of the given vector has to be equal to 3 for the 3 components");
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    List<vector> valueList(sizeBC);
-
-    for (label i = 0; i < sizeBC; i++)
-    {
-        valueList[i] = value;
-    }
-
-    assignBC(s, BC_ind, valueList);
-}
-
-void assignBC(GeometricField<vector, pointPatchField, pointMesh>& s,
-              label BC_ind,
-              List<double> valueList)
-{
-    word typeBC = s.boundaryField()[BC_ind].type();
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    M_Assert(sizeBC == valueList.size(),
-             "The size of the given values list has to be equal to the dimension of the boundaryField");
-    ITHACAparameters* para(ITHACAparameters::getInstance());
-
-    if (s.boundaryField()[BC_ind].type() == "fixedGradient")
-    {
-        Info << "This Feature is not implemented for this boundary condition" << endl;
-        exit(0);
-    }
-    else if (typeBC == "empty")
-    {}
-    else
-    {
-        try
-        {
-            if (typeBC != "fixedGradient" && typeBC != "freestream" && typeBC != "empty"
-                    && typeBC != "zeroGradient" && typeBC != "fixedValue" && typeBC != "calculated"
-                    &&  typeBC != "processor")
-            {
-                word message = "Pay attention, your typeBC " + typeBC + " for " + s.name() +
-                " is not included into the developed ones. Your BC will be treated as a classical fixedValue.";
-                throw (message);
-            }
-        }
-        catch (const word message)
-        {
-            cerr << "WARNING: " << message << endl;
-        }
-
-        for (label i = 0; i < sizeBC; i++)
-        {
-            double value = valueList[i];
-            //s.boundaryFieldRef()[BC_ind].patchInternalField()()[i] == valueList[i];
-            s.primitiveFieldRef()[BC_ind][i] = value;
-        }
-    }
-}
-
-
-template<typename Type>
-void assignBC(GeometricField<Type, fvsPatchField, surfaceMesh>& s,
-              label BC_ind,
-              List<Type>& valueList)
-{
-    word typeBC = s.boundaryField()[BC_ind].type();
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    M_Assert(sizeBC == valueList.size(),
-             "The size of the given values list has to be equal to the dimension of the boundaryField");
-    ITHACAparameters* para(ITHACAparameters::getInstance());
-
-    if (s.boundaryField()[BC_ind].type() == "fixedGradient")
-    {
-        fixedGradientFvPatchField<Type>& Tpatch =
-            refCast<fixedGradientFvPatchField<Type >> (s.boundaryFieldRef()[BC_ind]);
-        Field<Type>& gradTpatch = Tpatch.gradient();
-        forAll(gradTpatch, faceI)
-        {
-            gradTpatch[faceI] = valueList[faceI];
-        }
-    }
-    else if (s.boundaryField()[BC_ind].type() == "freestream")
-    {
-        for (label i = 0; i < s.boundaryField()[BC_ind].size(); i++)
-        {
-            s.boundaryFieldRef()[BC_ind][i] = valueList[i];
-        }
-
-        freestreamFvPatchField<Type>& Tpatch =
-            refCast<freestreamFvPatchField<Type >> (s.boundaryFieldRef()[BC_ind]);
-        Field<Type>& gradTpatch = Tpatch.freestreamValue();
-        forAll(gradTpatch, faceI)
-        {
-            gradTpatch[faceI] = valueList[faceI];
-        }
-    }
-    else if (s.boundaryField()[BC_ind].type() == "empty"
-             || s.boundaryField()[BC_ind].type() == "zeroGradient")
-    {}
-    else
-    {
-        try
-        {
-            if (typeBC != "fixedGradient" && typeBC != "freestream" && typeBC != "empty"
-                    || typeBC != "zeroGradient" && typeBC != "fixedValue" && typeBC != "calculated"
-                    && typeBC != "fixedFluxPressure" &&  typeBC != "processor")
-            {
-                word message = "Pay attention, your typeBC " + typeBC + " for " + s.name() +
-                " is not included into the developed ones. Your BC will be treated as a classical fixedValue.";
-                throw (message);
-            }
-        }
-        catch (const word message)
-        {
-            if (para->warnings)
-            {
-                WarningInFunction << message << endl;
-            }
-        }
-
-        for (label i = 0; i < s.boundaryField()[BC_ind].size(); i++)
-        {
-            s.boundaryFieldRef()[BC_ind][i] = valueList[i];
-        }
-    }
-}
-
-template void assignBC(
-    GeometricField<scalar, fvsPatchField, surfaceMesh>& s, label BC_ind,
-    List<scalar>& valueList);
-template void assignBC(
-    GeometricField<vector, fvsPatchField, surfaceMesh>& s, label BC_ind,
-    List<vector>& valueList);
-
-template<typename Type>
-void assignBC(GeometricField<Type, fvsPatchField, surfaceMesh>& s,
-              label BC_ind,
-              Type& value)
-{
-    label sizeBC = s.boundaryField()[BC_ind].size();
-    List<Type> valueList(sizeBC);
-
-    for (label i = 0; i < sizeBC; i++)
-    {
-        valueList[i] = value;
-    }
-
-    assignBC(s, BC_ind, valueList);
-}
-
-template void assignBC(
-    GeometricField<scalar, fvsPatchField, surfaceMesh>& s, label BC_ind,
-    scalar& valueList);
-template void assignBC(
-    GeometricField<vector, fvsPatchField, surfaceMesh>& s, label BC_ind,
-    vector& valueList);
+template void assignBCGradient(GeometricField<scalar, fvPatchField, volMesh>& field,
+    const label patchi, const NonDeduced<scalar>& grad);
+template void assignBCGradient(GeometricField<vector, fvPatchField, volMesh>& field,
+    const label patchi, const NonDeduced<vector>& grad);
+template void assignBCGradient(GeometricField<tensor, fvPatchField, volMesh>& field,
+    const label patchi, const NonDeduced<tensor>& grad);
 
 template<typename Type>
 void changeNeumann2Dirichlet(GeometricField<Type, fvPatchField, volMesh>&
@@ -648,7 +400,7 @@ void changeNeumann2Dirichlet(GeometricField<Type, fvPatchField, volMesh>&
                 field.boundaryField()[i].type() ==  "fixedGradient")
         {
             ITHACAutilities::changeBCtype(field, "fixedValue", i);
-            assignBC(field, i, value);
+            assignBCValue(field, i, value);
         }
     }
 }
@@ -661,14 +413,13 @@ template void changeNeumann2Dirichlet(
 template<typename Type>
 void assignZeroDirichlet(GeometricField<Type, fvPatchField, volMesh>& field)
 {
-    Type v;
-    v = v * 0;
+    Type v = pTraits<Type>::zero;
     assignIF(field, v);
     forAll(field.mesh().boundary(), i)
     {
         if (field.boundaryField()[i].type() == "fixedValue")
         {
-            assignBC(field, i, v);
+            assignBCValue(field, i, v);
         }
     }
     changeNeumann2Dirichlet(field, v);
