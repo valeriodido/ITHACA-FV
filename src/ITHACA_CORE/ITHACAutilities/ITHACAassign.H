@@ -38,24 +38,12 @@ SourceFiles
 #define ITHACAassign_H
 
 #include "fvCFD.H"
-#include "IOmanip.H"
-#include "freestreamFvPatchField.H"
-#include <sys/stat.h>
-#include <unistd.h>
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wold-style-cast"
 #include <Eigen/Eigen>
 #pragma GCC diagnostic pop
-#include <functional>
-#include "./colormod.H"
-#include "polyMeshTools.H"
-#include <chrono>
-#include "mixedFvPatchFields.H"
-#include "fvMeshSubset.H"
-using namespace std::placeholders;
 #include "Foam2Eigen.H"
 #include "ITHACAerror.H"
-#include "ITHACAparameters.H"
 
 /// Namespace to implement some useful assign operation of OF fields
 namespace ITHACAutilities
@@ -125,7 +113,7 @@ void assignONE(volScalarField& s, List<label>& L);
 ///
 template <class Type, template <class> class PatchField, class GeoMesh>
 void assignPatchValue(GeometricField<Type, PatchField, GeoMesh>& field,
-    const label patchi, const Field<Type>& value_field);
+    const label patchi, const Field<NonDeduced<Type>>& value_field);
 
 //--------------------------------------------------------------------------
 /// @brief Assign a Eigen::Ref to a boundary patch, changing its values
@@ -162,7 +150,7 @@ void assignPatchValue(GeometricField<Type, PatchField, GeoMesh>& field,
 /// @param          value  The value you want to assign
 template <class Type, template <class> class PatchField>
 void assignBCValue(GeometricField<Type, PatchField, volMesh>& field,
-    const label patchi, const Field<Type>& value);
+    const label patchi, const Field<NonDeduced<Type>>& value);
 
 /// @brief Assigns the value to a (parametric) boundary patch.
 /// Handles mixed types, where the refValue is set to the value given
@@ -199,7 +187,7 @@ void assignBCValue(GeometricField<Type, PatchField, volMesh>& field,
 /// @param          grads  The gradient you want to assign
 template <class Type, template <class> class PatchField>
 void assignBCGradient(GeometricField<Type, PatchField, volMesh>& field,
-    const label patchi, const Field<Type>& grads);
+    const label patchi, const Field<NonDeduced<Type>>& grads);
 
 /// @brief Assigns the gradient to a boundary patch. To be used
 /// on fixedGradient and similar boundary condtions.
@@ -221,6 +209,31 @@ void assignBCGradient(GeometricField<Type, PatchField, volMesh>& field,
 template <class Type, template <class> class PatchField>
 void assignBCGradient(GeometricField<Type, PatchField, volMesh>& field,
     const label patchi, const NonDeduced<Type>& grads);
+
+/// @brief Makes the boundary condition of a patch homogeneous, whatever its
+/// type: zero gradient for fixedGradient (and derived), zero refValue and
+/// refGrad for mixed, zero value for fixedValue and calculated. Other types
+/// (zeroGradient, coupled, constraint) have nothing to set and are skipped.
+///
+/// @param[in,out]  field  Field whose patch is made homogeneous
+/// @param          patchi The index of the patch
+template <class Type, template <class> class PatchField>
+void assignHomogeneousBC(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi);
+
+/// @brief Old interface, kept only so that existing code still compiles.
+/// Forwards to assignBCGradient for fixedGradient (and derived) patches and to
+/// assignBCValue for all the others, and prints a warning at every call.
+///
+/// @deprecated Use assignBCValue, assignBCGradient or assignPatchValue
+///
+/// @param[in,out]  field  Field where the BC is assigned
+/// @param          patchi The index of the patch
+/// @param          value  The value (or gradient) to assign
+template <class Type, template <class> class PatchField>
+[[deprecated("Use assignBCValue, assignBCGradient or assignPatchValue")]]
+void assignBC(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi, const NonDeduced<Type>& value);
 
 //--------------------------------------------------------------------------
 /// Change all Neumann boundary conditions to Dirichlet boundary conditions

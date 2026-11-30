@@ -63,7 +63,7 @@ Inside the tutorial11 class we define the offlineSolve method with parameterized
                             mu_now[0] = mu(0, i);
                         }
 
-                        assignBC(T, inletIndexT(j, 0), par_BC(k, j));
+                        ITHACAutilities::assignBCValue(T, inletIndexT(j, 0), par_BC(k, j));
                     }
 
                     truthSolve(mu_now);

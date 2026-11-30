@@ -83,7 +83,7 @@ class tutorial21: public UnsteadyNSTurb
                 {
                     inl[0] = mu(0, i);
                     mu_now[0] = mu(0, i);
-                    assignBC(U, BCind, inl);
+                    ITHACAutilities::assignBCValue(U, BCind, inl);
                     truthSolve(mu_now, offlinepath);
                 }
             }

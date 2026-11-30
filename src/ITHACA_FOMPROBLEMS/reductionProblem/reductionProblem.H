@@ -188,20 +188,24 @@ class reductionProblem
 
         //--------------------------------------------------------------------------
         /// Assign Boundary Condition to a volVectorField
+        /// @deprecated Use ITHACAutilities::assignBCValue or assignBCGradient
         ///
         /// @param[in]  s       field where you want to assign the BC.
         /// @param[in]  BC_ind  The BC index.
         /// @param[in]  value   The value you want to assign (it must be an OpenFOAM vector).
         ///
+        [[deprecated("Use ITHACAutilities::assignBCValue or assignBCGradient")]]
         void assignBC(volVectorField& s, label BC_ind, Vector<double>& value);
 
         //--------------------------------------------------------------------------
         /// Assign Boundary Condition to a volScalarField
+        /// @deprecated Use ITHACAutilities::assignBCValue or assignBCGradient
         ///
         /// @param[in]  s       field where you want to assign the BC.
         /// @param[in]  BC_ind  The BC index.
         /// @param[in]  value   The value you want to assign (it must be a double).
         ///
+        [[deprecated("Use ITHACAutilities::assignBCValue or assignBCGradient")]]
         void assignBC(volScalarField& s, label BC_ind, double& value);
 
         //--------------------------------------------------------------------------

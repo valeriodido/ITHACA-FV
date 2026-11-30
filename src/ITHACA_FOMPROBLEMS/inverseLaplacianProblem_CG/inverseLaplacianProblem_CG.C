@@ -82,11 +82,11 @@ void inverseLaplacianProblem_CG::assignAdjointBC()
         }
         else if (patchI == mesh.boundaryMesh().findPatchID("hotSide"))
         {
-            ITHACAutilities::assignBC(lambda, patchI, homogeneousBC);
+            ITHACAutilities::assignHomogeneousBC(lambda, patchI);
         }
         else
         {
-            ITHACAutilities::assignBC(lambda, patchI, homogeneousBC);
+            ITHACAutilities::assignHomogeneousBC(lambda, patchI);
         }
     }
     ITHACAutilities::assignIF(lambda, homogeneousBC);
@@ -139,11 +139,11 @@ void inverseLaplacianProblem_CG::assignSensitivityBC()
         }
         else if (patchI == mesh.boundaryMesh().findPatchID("hotSide"))
         {
-            ITHACAutilities::assignBC(deltaT, patchI, - P / k);
+            ITHACAutilities::assignBCGradient(deltaT, patchI, - P / k);
         }
         else
         {
-            ITHACAutilities::assignBC(deltaT, patchI, homogeneousBC);
+            ITHACAutilities::assignHomogeneousBC(deltaT, patchI);
         }
     }
 }

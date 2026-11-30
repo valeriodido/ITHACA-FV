@@ -205,7 +205,7 @@ void steadyNS::solvesupremizer(word type)
             if (Usup.boundaryField()[i].type() != "processor")
             {
                 ITHACAutilities::changeBCtype(Usup, "fixedValue", i);
-                assignBC(Usup, i, v);
+                ITHACAutilities::assignBCValue(Usup, i, v);
                 assignIF(Usup, v);
             }
         }
@@ -274,11 +274,11 @@ void steadyNS::liftSolve()
         {
             if (j == BCind)
             {
-                assignBC(Ulift, j, v1);
+                ITHACAutilities::assignBCValue(Ulift, j, v1);
             }
             else if (U.boundaryField()[BCind].type() == "fixedValue")
             {
-                assignBC(Ulift, j, v0);
+                ITHACAutilities::assignBCValue(Ulift, j, v0);
             }
             else
             {
@@ -723,7 +723,7 @@ void steadyNS::discretizeThenProject(fileName folder, label NU, label NP,
             // set homogenous boundary conditions
             forAll(L_U_SUPmodes[k].mesh().boundary(), l)
             {
-                assignBC(L_U_SUPmodes[k], l, inl);
+                ITHACAutilities::assignHomogeneousBC(L_U_SUPmodes[k], l);
             }
         }
     }
@@ -1625,7 +1625,7 @@ List<Eigen::MatrixXd> steadyNS::boundary_vector_diffusion(label NUmodes,
         Vector<double> v(0, 0, 0);
         v[inletIndex(i, 1)] = 1;
         volVectorField Upara(Uinl());
-        assignBC(Upara, BCind, v);
+        ITHACAutilities::assignBCValue(Upara, BCind, v);
         // Determine boundary vector
         fvVectorMatrix UEqn
         (
@@ -1671,7 +1671,7 @@ List<Eigen::MatrixXd> steadyNS::boundary_vector_convection(label NUmodes,
         Vector<double> v(0, 0, 0);
         v[inletIndex(i, 1)] = 1;
         volVectorField Upara(Uinl());
-        assignBC(Upara, BCind, v);
+        ITHACAutilities::assignBCValue(Upara, BCind, v);
         // Determine boundary vector
         fvVectorMatrix UEqn
         (
@@ -1758,7 +1758,7 @@ List<Eigen::MatrixXd> steadyNS::pressure_gradient_term_linsys_div(label NPmodes)
         Vector<double> v(0, 0, 0);
         v[inletIndex(i, 1)] = 1;
         volVectorField Upara(Uinl());
-        assignBC(Upara, BCind, v);
+        ITHACAutilities::assignBCValue(Upara, BCind, v);
         fvScalarMatrix pEqn
         (
             fvm::laplacian(p) == (1.0 / dt_dummy) * fvc::div(Upara)
@@ -1791,7 +1791,7 @@ List<Eigen::MatrixXd> steadyNS::pressure_gradient_term_linsys_conv(
         Vector<double> v(0, 0, 0);
         v[inletIndex(i, 1)] = 1;
         volVectorField Upara(Uinl());
-        assignBC(Upara, BCind, v);
+        ITHACAutilities::assignBCValue(Upara, BCind, v);
         volVectorField Caux(L_U_SUPmodes[0]);
         Caux = dt_dummy * (-fvc::div(fvc::flux(Upara), Upara));
         fvScalarMatrix pEqn
@@ -1826,7 +1826,7 @@ List<Eigen::MatrixXd> steadyNS::pressure_gradient_term_linsys_diff(
         Vector<double> v(0, 0, 0);
         v[inletIndex(i, 1)] = 1;
         volVectorField Upara(Uinl());
-        assignBC(Upara, BCind, v);
+        ITHACAutilities::assignBCValue(Upara, BCind, v);
         volVectorField Daux(L_U_SUPmodes[0]);
         Daux = dt_dummy * fvc::laplacian(nu_dummy(), Upara);
         fvScalarMatrix pEqn
@@ -1986,7 +1986,7 @@ List <Eigen::MatrixXd> steadyNS::boundary_vector_diffusion_consistent(
         Vector<double> v(0, 0, 0);
         v[inletIndex(i, 1)] = 1;
         volVectorField Upara(Uinl());
-        assignBC(Upara, BCind, v);
+        ITHACAutilities::assignBCValue(Upara, BCind, v);
         SD_matrix[i].resize(SDsize, 1);
 
         // Project everything
@@ -2020,7 +2020,7 @@ List <Eigen::MatrixXd> steadyNS::boundary_vector_convection_consistent(
         Vector<double> v(0, 0, 0);
         v[inletIndex(i, 1)] = 1;
         volVectorField Upara(Uinl());
-        assignBC(Upara, BCind, v);
+        ITHACAutilities::assignBCValue(Upara, BCind, v);
         SC_matrix[i].resize(SCsize, 1);
 
         // Project everything
@@ -2071,7 +2071,7 @@ void steadyNS::change_viscosity(double mu)
 
     for (label i = 0; i < ciao.boundaryFieldRef().size(); i++)
     {
-        this->assignBC(ciao, i, mu);
+        ITHACAutilities::assignPatchValue(ciao, i, mu);
     }
 }
 

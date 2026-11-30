@@ -175,7 +175,7 @@ class EnKF_1DinverseHeatTransfer: public laplacianProblem
                 }
 
                 // Update BC
-                ITHACAutilities::assignBC(T, mesh.boundaryMesh().findPatchID("left"),
+                ITHACAutilities::assignBCGradient(T, mesh.boundaryMesh().findPatchID("left"),
                                           updateBC(reconstruction));
 
                 // Solve

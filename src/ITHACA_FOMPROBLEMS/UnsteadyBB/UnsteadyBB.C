@@ -354,7 +354,7 @@ void UnsteadyBB::solvesupremizer(word type)
         for (label i = 0; i < Usup.boundaryField().size(); i++)
         {
             ITHACAutilities::changeBCtype(Usup, "fixedValue", i);
-            assignBC(Usup, i, v);
+            ITHACAutilities::assignBCValue(Usup, i, v);
             assignIF(Usup, v);
         }
 
@@ -453,12 +453,12 @@ void UnsteadyBB::liftSolveT()
         {
             if (j == BCind)
             {
-                assignBC(Tlift, j, t1);
+                ITHACAutilities::assignBCValue(Tlift, j, t1);
                 assignIF(Tlift, t0);
             }
             else if (T.boundaryField()[BCind].type() == "fixedValue")
             {
-                assignBC(Tlift, j, t0);
+                ITHACAutilities::assignBCValue(Tlift, j, t0);
                 assignIF(Tlift, t0);
             }
             else
@@ -1124,11 +1124,11 @@ void UnsteadyBB::liftSolve()
         {
             if (j == BCind)
             {
-                assignBC(Ulift, j, v1);
+                ITHACAutilities::assignBCValue(Ulift, j, v1);
             }
             else if (U.boundaryField()[BCind].type() == "fixedValue")
             {
-                assignBC(Ulift, j, v0);
+                ITHACAutilities::assignBCValue(Ulift, j, v0);
             }
             else
             {
@@ -1207,7 +1207,7 @@ void UnsteadyBB::change_viscosity(double mu)
 
     for (label i = 0; i < ciao.boundaryFieldRef().size(); i++)
     {
-        this->assignBC(ciao, i, mu);
+        ITHACAutilities::assignPatchValue(ciao, i, mu);
     }
 }
 

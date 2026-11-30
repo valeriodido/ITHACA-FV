@@ -72,7 +72,7 @@ class tutorial11: public UnsteadyBB
                             mu_now[0] = mu(0, i);
                         }
 
-                        assignBC(T, inletIndexT(j, 0), par_BC(k, j));
+                        ITHACAutilities::assignBCValue(T, inletIndexT(j, 0), par_BC(k, j));
                     }
 
                     truthSolve(mu_now);
@@ -93,7 +93,7 @@ class tutorial11: public UnsteadyBB
 
                 for (label j = 0; j < par_BC.cols(); j++)
                 {
-                    assignBC(T, inletIndexT(j, 0), par_BC(i, j));
+                    ITHACAutilities::assignBCValue(T, inletIndexT(j, 0), par_BC(i, j));
                 }
 
                 truthSolve(folder);
@@ -147,12 +147,12 @@ class tutorial11: public UnsteadyBB
                 {
                     if (j == BCind)
                     {
-                        assignBC(Tlift, j, t1);
+                        ITHACAutilities::assignBCValue(Tlift, j, t1);
                         assignIF(Tlift, t0);
                     }
                     else if (T.boundaryField()[BCind].type() == "fixedValue")
                     {
-                        assignBC(Tlift, j, t0);
+                        ITHACAutilities::assignBCValue(Tlift, j, t0);
                         assignIF(Tlift, t0);
                     }
                     else

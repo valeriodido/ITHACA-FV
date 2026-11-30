@@ -235,7 +235,7 @@ The method `solve` is the core time-marching routine. It solves the transient he
                 }
 
                 // Update BC
-                ITHACAutilities::assignBC(T, mesh.boundaryMesh().findPatchID("left"),
+                ITHACAutilities::assignBCGradient(T, mesh.boundaryMesh().findPatchID("left"),
                                           updateBC(reconstruction));
 
                 // Solve

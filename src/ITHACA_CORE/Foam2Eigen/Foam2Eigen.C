@@ -306,12 +306,7 @@ GeometricField<vector, PatchField, GeoMesh> Foam2Eigen::Eigen2field(
 
     for (unsigned int id = 0; id < field_out.boundaryField().size(); id++)
     {
-        unsigned int idBSize = field_out.boundaryField()[id].size();
-
-        for (unsigned int ith_bcell = 0; ith_bcell < idBSize; ith_bcell++)
-        {
-            ITHACAutilities::assignBC(field_out, id, eigen_vector_boundary[id]);
-        }
+        ITHACAutilities::assignPatchValue(field_out, id, eigen_vector_boundary[id]);
     }
 
     return field_out;
@@ -335,11 +330,7 @@ GeometricField<scalar, PatchField, GeoMesh> Foam2Eigen::Eigen2field(
 
     for (unsigned int id = 0; id < field_out.boundaryField().size(); id++)
     {
-        for (unsigned int ith_bcell = 0;
-                ith_bcell < field_out.boundaryField()[id].size(); ith_bcell++)
-        {
-            ITHACAutilities::assignBC(field_out, id, eigen_vector_boundary[id]);
-        }
+        ITHACAutilities::assignPatchValue(field_out, id, eigen_vector_boundary[id]);
     }
 
     return field_out;

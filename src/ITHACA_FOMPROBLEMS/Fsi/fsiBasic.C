@@ -424,7 +424,7 @@ void fsiBasic::change_viscosity(double mu)
 
     for (label i = 0; i < mu_new.boundaryFieldRef().size(); i++)
     {
-        this->assignBC(mu_new, i, mu);
+        ITHACAutilities::assignPatchValue(mu_new, i, mu);
     }
 }
 

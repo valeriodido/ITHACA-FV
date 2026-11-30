@@ -647,12 +647,12 @@ void usmsrProblem::assignPrecsBC(label call, label Ntau)
     volScalarField& prec6 = _prec6();
     volScalarField& prec7 = _prec7();
     volScalarField& prec8 = _prec8();
-    assignBC(prec1, precinIndex, bc_prec(0, call - Ntau));
-    assignBC(prec2, precinIndex, bc_prec(1, call - Ntau));
-    assignBC(prec3, precinIndex, bc_prec(2, call - Ntau));
-    assignBC(prec4, precinIndex, bc_prec(3, call - Ntau));
-    assignBC(prec5, precinIndex, bc_prec(4, call - Ntau));
-    assignBC(prec6, precinIndex, bc_prec(5, call - Ntau));
-    assignBC(prec7, precinIndex, bc_prec(6, call - Ntau));
-    assignBC(prec8, precinIndex, bc_prec(7, call - Ntau));
+    ITHACAutilities::assignBCValue(prec1, precinIndex, bc_prec(0, call - Ntau));
+    ITHACAutilities::assignBCValue(prec2, precinIndex, bc_prec(1, call - Ntau));
+    ITHACAutilities::assignBCValue(prec3, precinIndex, bc_prec(2, call - Ntau));
+    ITHACAutilities::assignBCValue(prec4, precinIndex, bc_prec(3, call - Ntau));
+    ITHACAutilities::assignBCValue(prec5, precinIndex, bc_prec(4, call - Ntau));
+    ITHACAutilities::assignBCValue(prec6, precinIndex, bc_prec(5, call - Ntau));
+    ITHACAutilities::assignBCValue(prec7, precinIndex, bc_prec(6, call - Ntau));
+    ITHACAutilities::assignBCValue(prec8, precinIndex, bc_prec(7, call - Ntau));
 }

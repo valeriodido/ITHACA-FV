@@ -1013,7 +1013,7 @@ void PODTemplate<T>::lift(T& snapshot)
 
     for (int k = 0; k < snapshotsBC.size(); k++)
     {
-        ITHACAutilities::assignBC(snapshot, k, snapshotsBC[k]);
+        ITHACAutilities::assignPatchValue(snapshot, k, snapshotsBC[k]);
     }
 }
 

@@ -194,16 +194,16 @@ void unsteadyNST::liftSolveT()
         {
             if (j == BCind)
             {
-                assignBC(Tlift, j, t1);
+                ITHACAutilities::assignBCValue(Tlift, j, t1);
             }
             else if (T.boundaryField()[BCind].type() == "zeroGradient")
             {
-                assignBC(Tlift, j, t0);
+                ITHACAutilities::assignBCValue(Tlift, j, t0);
                 assignIF(Tlift, t1);
             }
             else if (T.boundaryField()[BCind].type() == "fixedValue")
             {
-                assignBC(Tlift, j, t0);
+                ITHACAutilities::assignBCValue(Tlift, j, t0);
                 assignIF(Tlift, t0);
             }
             else
@@ -492,11 +492,11 @@ void unsteadyNST::liftSolve()
         {
             if (j == BCind)
             {
-                assignBC(Ulift, j, v1);
+                ITHACAutilities::assignBCValue(Ulift, j, v1);
             }
             else if (U.boundaryField()[BCind].type() == "fixedValue")
             {
-                assignBC(Ulift, j, v0);
+                ITHACAutilities::assignBCValue(Ulift, j, v0);
             }
             else
             {

@@ -312,11 +312,11 @@ void msrProblem::liftSolve()
         {
             if (j == BCind)
             {
-                assignBC(Ulift, j, v1);
+                ITHACAutilities::assignBCValue(Ulift, j, v1);
             }
             else if (U.boundaryField()[BCind].type() == "fixedValue")
             {
-                assignBC(Ulift, j, v0);
+                ITHACAutilities::assignBCValue(Ulift, j, v0);
             }
             else
             {
@@ -1788,7 +1788,7 @@ void msrProblem::change_viscosity(double mu)
 
     for (label i = 0; i < ciao.boundaryFieldRef().size(); i++)
     {
-        this->assignBC(ciao, i, mu);
+        ITHACAutilities::assignPatchValue(ciao, i, mu);
     }
 }
 
@@ -1981,12 +1981,12 @@ void msrProblem::liftSolveT()
         {
             if (j == BCind)
             {
-                assignBC(Tlift, j, t1);
+                ITHACAutilities::assignBCValue(Tlift, j, t1);
                 assignIF(Tlift, t0);
             }
             else if (T.boundaryField()[BCind].type() == "fixedValue")
             {
-                assignBC(Tlift, j, t0);
+                ITHACAutilities::assignBCValue(Tlift, j, t0);
                 assignIF(Tlift, t0);
             }
             else

@@ -149,11 +149,11 @@ void inverseLaplacianProblem::assignDirectBC()
         }
         else if (patchI == mesh.boundaryMesh().findPatchID("hotSide"))
         {
-            ITHACAutilities::assignBC(T, patchI, - g / k);
+            ITHACAutilities::assignBCGradient(T, patchI, - g / k);
         }
         else
         {
-            ITHACAutilities::assignBC(T, patchI, homogeneousBC);
+            ITHACAutilities::assignHomogeneousBC(T, patchI);
         }
     }
 }

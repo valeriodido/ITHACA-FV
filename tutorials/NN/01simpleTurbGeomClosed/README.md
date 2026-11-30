@@ -295,7 +295,7 @@ It then reconstructs the corresponding full fields, and then enters a SIMPLE ite
             problem->Umodes.reconstruct(U, a, "U");
             problem->Pmodes.reconstruct(P, b, "p");
             vector v(1, 0, 0);
-            ITHACAutilities::assignBC(U, 0, v);
+            ITHACAutilities::assignBCValue(U, 0, v);
             //problem->nutModes.reconstruct(nut, nutCoeff, "nut");
             phi = fvc::flux(U);
             int iter = 0;
@@ -337,7 +337,7 @@ The momentum equation is assembled, projected onto the velocity POD space, and s
 ```cpp
                 volScalarField nueff = problem->turbulence->nuEff();
                 vector v(1, 0, 0);
-                ITHACAutilities::assignBC(U, 0, v);
+                ITHACAutilities::assignBCValue(U, 0, v);
                 // Momentum equation
                 fvVectorMatrix UEqn
                 (
@@ -353,7 +353,7 @@ The momentum equation is assembled, projected onto the velocity POD space, and s
                 RedLinSysU[1] = RedLinSysU[1] + projGrad;
                 a = reducedProblem::solveLinearSys(RedLinSysU, a, uresidual);
                 problem->Umodes.reconstruct(U, a, "U");
-                ITHACAutilities::assignBC(U, 0, v);
+                ITHACAutilities::assignBCValue(U, 0, v);
                 volScalarField rAU(1.0 / UEqn.A());
                 volVectorField HbyA(constrainHbyA(1.0 / UEqn.A() * UEqn.H(), U, P));
                 surfaceScalarField phiHbyA("phiHbyA", fvc::flux(HbyA));

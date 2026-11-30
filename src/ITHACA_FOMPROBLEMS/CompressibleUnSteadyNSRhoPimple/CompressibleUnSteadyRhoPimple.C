@@ -117,7 +117,7 @@ void CompressibleUnSteadyRhoPimple::changeViscosity(double mu_new)
 
     for (int i = 0; i < mu_field.boundaryFieldRef().size(); i++)
     {
-        this->assignBC(mu_field, i, mu_new);
+        ITHACAutilities::assignPatchValue(mu_field, i, mu_new);
     }
 }
 

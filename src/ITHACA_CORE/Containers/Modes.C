@@ -223,24 +223,38 @@ Modes<Type, PatchField, GeoMesh>::reconstruct(
     const label Nmodes = Coeff.rows();
     Eigen::VectorXd InField = EigenModes[0].leftCols(Nmodes) * Coeff;
 
-    if (inputField.name() == "nut")
+    // Checked before the rename, which would hide it
+    const bool isNut = (inputField.name() == "nut");
+
+    if (isNut)
     {
         InField = (InField.array() < 0).select(0, InField);
     }
 
-    inputField = Foam2Eigen::Eigen2field(inputField, InField, correctBC);
+    // The boundary conditions are corrected only once all the patches have
+    // been assigned: some of them (e.g. fixedGradient-derived ones) depend on
+    // the patch values
+    inputField = Foam2Eigen::Eigen2field(inputField, InField, false);
     inputField.rename(Name);
 
     for (label i = 0; i < NBC; i++)
     {
         Eigen::VectorXd BF = EigenModes[i + 1].leftCols(Nmodes) * Coeff;
 
-        if (inputField.name() == "nut")
+        if (isNut)
         {
             BF = (BF.array() < 0).select(0, BF);
         }
 
-        ITHACAutilities::assignBC(inputField, i, BF);
+        ITHACAutilities::assignPatchValue(inputField, i, BF);
+    }
+
+    if constexpr (!std::is_same_v<GeoMesh, surfaceMesh>)
+    {
+        if (correctBC)
+        {
+            inputField.correctBoundaryConditions();
+        }
     }
 
     return inputField;

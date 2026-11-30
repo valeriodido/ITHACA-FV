@@ -23,6 +23,7 @@ License
     along with ITHACA-FV. If not, see <http://www.gnu.org/licenses/>.
 \*---------------------------------------------------------------------------*/
 #include "ITHACAassign.H"
+#include "mixedFvPatchFields.H"
 
 namespace ITHACAutilities
 {
@@ -117,7 +118,7 @@ void assignONE(volScalarField& s, List<label>& L)
 
 template <class Type, template <class> class PatchField, class GeoMesh>
 void assignPatchValue(GeometricField<Type, PatchField, GeoMesh>& field,
-    const label patchi, const Field<Type>& value_field)
+    const label patchi, const Field<NonDeduced<Type>>& value_field)
 {
     if (field.boundaryField()[patchi].size() != value_field.size())
     {
@@ -136,11 +137,10 @@ void assignPatchValue(GeometricField<Type, PatchField, GeoMesh>& field,
             const Field<Type> grad(
                 (value_field - pf.patchInternalField()) * pf.patch().deltaCoeffs());
             setGradient(refCast<fixedGradientFvPatchField<Type>>(pf), grad);
-        }
-        else if (isA<mixedFvPatchField<Type>>(pf))
+        } else if (isA<mixedFvPatchField<Type>>(pf))
         {
             // This should make future correctBoundaryConditions() calls safe
-            refCast<mixedFvPatchField<Type>>(pf).refValue() == value_field;
+            refCast<mixedFvPatchField<Type>>(pf).refValue() = value_field;
         }
     } else if constexpr (std::is_same_v<GeoMesh, surfaceMesh>)
     {
@@ -246,9 +246,18 @@ template void assignPatchValue(GeometricField<tensor, pointPatchField, pointMesh
 
 template <class Type, template <class> class PatchField>
 void assignBCValue(GeometricField<Type, PatchField, volMesh>& field,
-    const label patchi, const Field<Type>& value)
+    const label patchi, const Field<NonDeduced<Type>>& value)
 {
     fvPatchField<Type>& pf = field.boundaryFieldRef()[patchi];
+    if (isA<zeroGradientFvPatchField<Type>>(pf) ||
+        isA<emptyFvPatchField<Type>>(pf))
+    {
+        WarningInFunction
+            << "Patch " << pf.patch().name() << " assignment skipped, due to its type."
+            << endl;
+        return;
+    }
+
     // Size check
     if (pf.size() != value.size())
     {
@@ -265,9 +274,7 @@ void assignBCValue(GeometricField<Type, PatchField, volMesh>& field,
             << "You tried to assign a value with assignBCValue, which is not allowed. "
             << "If you want to assign a gradient, use assignBCGradient instead."
             << exit(FatalError);
-    }
-    // Handling of mixed types
-    else if (isA<mixedFvPatchField<Type>>(pf))
+    } else if (isA<mixedFvPatchField<Type>>(pf))
     {
         // Cast the possibly derived patch field to mixedFvPatchField to access the refValue
         refCast<mixedFvPatchField<Type>>(pf).refValue() = value;
@@ -324,7 +331,7 @@ template void assignBCValue(GeometricField<tensor, fvPatchField, volMesh>& field
 
 template <class Type, template <class> class PatchField>
 void assignBCGradient(GeometricField<Type, PatchField, volMesh>& field,
-    const label patchi, const Field<Type>& grads)
+    const label patchi, const Field<NonDeduced<Type>>& grads)
 {
     fvPatchField<Type>& pf = field.boundaryFieldRef()[patchi];
     // Size check
@@ -388,6 +395,62 @@ template void assignBCGradient(GeometricField<vector, fvPatchField, volMesh>& fi
     const label patchi, const NonDeduced<vector>& grad);
 template void assignBCGradient(GeometricField<tensor, fvPatchField, volMesh>& field,
     const label patchi, const NonDeduced<tensor>& grad);
+
+template <class Type, template <class> class PatchField>
+void assignHomogeneousBC(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi)
+{
+    fvPatchField<Type>& pf = field.boundaryFieldRef()[patchi];
+    const Type zero = pTraits<Type>::zero;
+
+    if (isA<fixedGradientFvPatchField<Type>>(pf))
+    {
+        assignBCGradient(field, patchi, zero);
+    } else if (isA<mixedFvPatchField<Type>>(pf))
+    {
+        assignBCValue(field, patchi, zero);
+        refCast<mixedFvPatchField<Type>>(pf).refGrad() = zero;
+    } else if (isA<fixedValueFvPatchField<Type>>(pf)
+               || isA<calculatedFvPatchField<Type>>(pf))
+    {
+        assignBCValue(field, patchi, zero);
+    }
+    // zeroGradient, coupled and constraint patches have nothing to set
+}
+
+template void assignHomogeneousBC(GeometricField<scalar, fvPatchField, volMesh>& field,
+    const label patchi);
+template void assignHomogeneousBC(GeometricField<vector, fvPatchField, volMesh>& field,
+    const label patchi);
+template void assignHomogeneousBC(GeometricField<tensor, fvPatchField, volMesh>& field,
+    const label patchi);
+
+template <class Type, template <class> class PatchField>
+void assignBC(GeometricField<Type, PatchField, volMesh>& field,
+    const label patchi, const NonDeduced<Type>& value)
+{
+    WarningInFunction
+        << "assignBC is deprecated and will be removed: use assignBCValue, "
+        << "assignBCGradient or assignPatchValue instead (field "
+        << field.name() << ", patch " << field.mesh().boundary()[patchi].name()
+        << ")" << endl;
+
+    if (isA<fixedGradientFvPatchField<Type>>(field.boundaryField()[patchi]))
+    {
+        assignBCGradient(field, patchi, value);
+    }
+    else
+    {
+        assignBCValue(field, patchi, value);
+    }
+}
+
+template void assignBC(GeometricField<scalar, fvPatchField, volMesh>& field,
+    const label patchi, const NonDeduced<scalar>& value);
+template void assignBC(GeometricField<vector, fvPatchField, volMesh>& field,
+    const label patchi, const NonDeduced<vector>& value);
+template void assignBC(GeometricField<tensor, fvPatchField, volMesh>& field,
+    const label patchi, const NonDeduced<tensor>& value);
 
 template<typename Type>
 void changeNeumann2Dirichlet(GeometricField<Type, fvPatchField, volMesh>&

@@ -652,11 +652,11 @@ void sequentialIHTP::assignDirectBC(label timeI)
         }
         else if (patchI == mesh.boundaryMesh().findPatchID("hotSide"))
         {
-            ITHACAutilities::assignBC(T, patchI, - g[timeI] / thermalCond);
+            ITHACAutilities::assignBCGradient(T, patchI, - g[timeI] / thermalCond);
         }
         else
         {
-            ITHACAutilities::assignBC(T, patchI, homogeneousBC);
+            ITHACAutilities::assignHomogeneousBC(T, patchI);
         }
     }
 }
@@ -686,7 +686,7 @@ void sequentialIHTP::solveT0(volScalarField initialField)
         }
         else
         {
-            ITHACAutilities::assignBC(T0, patchI, homogeneousBC);
+            ITHACAutilities::assignHomogeneousBC(T0, patchI);
         }
     }
 
@@ -755,7 +755,7 @@ void sequentialIHTP::projectT0()
         }
         else
         {
-            ITHACAutilities::assignBC(T0, patchI, homogeneousBC);
+            ITHACAutilities::assignHomogeneousBC(T0, patchI);
         }
     }
     Eigen::SparseMatrix<double> T0implicitMatrix;
@@ -887,7 +887,7 @@ void sequentialIHTP::solveAdditional()
         }
         else
         {
-            ITHACAutilities::assignBC(Tad, patchI, homogeneousBC);
+            ITHACAutilities::assignHomogeneousBC(Tad, patchI);
         }
     }
 
@@ -905,7 +905,7 @@ void sequentialIHTP::solveAdditional()
             }
             else
             {
-                ITHACAutilities::assignBC(Tad, patchI, homogeneousBC);
+                ITHACAutilities::assignHomogeneousBC(Tad, patchI);
             }
         }
 

@@ -207,7 +207,7 @@ void ITHACADMD<Type, PatchField, GeoMesh>::reconstruct(word exportFolder,
         for (label k = 0; k < tmp2.boundaryField().size(); k++)
         {
             Eigen::VectorXd vecBC = (DMDEigenModesBC[k] * dynamics.col(i)).real();
-            ITHACAutilities::assignBC(tmp2, k, vecBC);
+            ITHACAutilities::assignPatchValue(tmp2, k, vecBC);
         }
 
         snapshotsrec.append(tmp2.clone());
@@ -236,8 +236,8 @@ void ITHACADMD<Type, PatchField, GeoMesh>::convert2Foam()
         // Adjusting boundary conditions
         for (label k = 0; k < tmp2Real.boundaryField().size(); k++)
         {
-            ITHACAutilities::assignBC(tmp2Real, k, DMDEigenModesBC[k].col(i).real());
-            ITHACAutilities::assignBC(tmp2Imag, k, DMDEigenModesBC[k].col(i).imag());
+            ITHACAutilities::assignPatchValue(tmp2Real, k, DMDEigenModesBC[k].col(i).real());
+            ITHACAutilities::assignPatchValue(tmp2Imag, k, DMDEigenModesBC[k].col(i).imag());
         }
 
         DMDmodesReal.set(i, tmp2Real.clone());

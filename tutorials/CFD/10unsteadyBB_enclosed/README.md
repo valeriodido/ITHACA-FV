@@ -60,7 +60,7 @@ Inside the tutorial10 class we define the offlineSolve method with parameterized
                             mu_now[0] = mu(0, i);
                         }
 
-                        assignBC(T, inletIndexT(j, 0), par_BC(k, j));
+                        ITHACAutilities::assignBCValue(T, inletIndexT(j, 0), par_BC(k, j));
                     }
 
                     truthSolve(mu_now);
@@ -83,7 +83,7 @@ void onlineSolveFull(Eigen::MatrixXd par_BC, label para_set_BC, fileName folder)
 
         for (label j = 0; j < par_BC.cols(); j++)
         {
-            assignBC(T, inletIndexT(j, 0), par_BC(i, j));
+            ITHACAutilities::assignBCValue(T, inletIndexT(j, 0), par_BC(i, j));
         }
 
         truthSolve(folder);
@@ -126,11 +126,11 @@ Then, it sets the boundary conditions and assigns the nonhomogeneous BCs at the 
         scalar t0 = 0;
         if (j == BCind)
         {
-            assignBC(Tlift, j, t1);
+            ITHACAutilities::assignBCValue(Tlift, j, t1);
         }
         else if (...)
         {
-            assignBC(Tlift, j, t0);
+            ITHACAutilities::assignBCValue(Tlift, j, t0);
         }
 ```
 

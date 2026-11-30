@@ -272,7 +272,7 @@ class reducedSimpleSteadyNN : public reducedSimpleSteadyNS
             problem->Umodes.reconstruct(U, a, "U");
             problem->Pmodes.reconstruct(P, b, "p");
             vector v(1, 0, 0);
-            ITHACAutilities::assignBC(U, 0, v);
+            ITHACAutilities::assignBCValue(U, 0, v);
             //problem->nutModes.reconstruct(nut, nutCoeff, "nut");
             phi = fvc::flux(U);
             int iter = 0;
@@ -308,7 +308,7 @@ class reducedSimpleSteadyNN : public reducedSimpleSteadyNS
 
                 volScalarField nueff = problem->turbulence->nuEff();
                 vector v(1, 0, 0);
-                ITHACAutilities::assignBC(U, 0, v);
+                ITHACAutilities::assignBCValue(U, 0, v);
                 // Momentum equation
                 fvVectorMatrix UEqn
                 (
@@ -324,7 +324,7 @@ class reducedSimpleSteadyNN : public reducedSimpleSteadyNS
                 RedLinSysU[1] = RedLinSysU[1] + projGrad;
                 a = reducedProblem::solveLinearSys(RedLinSysU, a, uresidual);
                 problem->Umodes.reconstruct(U, a, "U");
-                ITHACAutilities::assignBC(U, 0, v);
+                ITHACAutilities::assignBCValue(U, 0, v);
                 volScalarField rAU(1.0 / UEqn.A());
                 volVectorField HbyA(constrainHbyA(1.0 / UEqn.A() * UEqn.H(), U, P));
                 surfaceScalarField phiHbyA("phiHbyA", fvc::flux(HbyA));

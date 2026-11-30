@@ -95,11 +95,11 @@ class tutorial17: public unsteadyNS
                 {
                     if (j == BCind)
                     {
-                        assignBC(Ulift, j, v1);
+                        ITHACAutilities::assignBCValue(Ulift, j, v1);
                     }
                     else if (U.boundaryField()[BCind].type() == "fixedValue")
                     {
-                        assignBC(Ulift, j, v0);
+                        ITHACAutilities::assignBCValue(Ulift, j, v0);
                     }
                     else
                     {

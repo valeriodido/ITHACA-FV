@@ -42,7 +42,7 @@
 #include "pointMesh.H"
 #include "pointPatchField.H"
 #include "ITHACAassert.H"
-#include "ITHACAutilities.H"
+#include "ITHACAassign.H"
 #include <tuple>
 #include <sys/stat.h>
 #pragma GCC diagnostic push

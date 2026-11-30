@@ -72,27 +72,27 @@ forAll(mesh.boundaryMesh(), patchI)
 
     if (patchI == mesh.boundaryMesh().findPatchID("hotSide"))
     {
-        ITHACAutilities::assignBC(T, patchI, - g / k);
+        ITHACAutilities::assignBCGradient(T, patchI, - g / k);
     }
 
     if (patchI == mesh.boundaryMesh().findPatchID("gammaEx1"))
     {
-        ITHACAutilities::assignBC(T, patchI, -heatFlux_gammaEx1 / k);
+        ITHACAutilities::assignBCGradient(T, patchI, -heatFlux_gammaEx1 / k);
     }
 
     if (patchI == mesh.boundaryMesh().findPatchID("gammaEx2"))
     {
-        ITHACAutilities::assignBC(T, patchI, -heatFlux_gammaEx2 / k);
+        ITHACAutilities::assignBCGradient(T, patchI, -heatFlux_gammaEx2 / k);
     }
 
     if (patchI == mesh.boundaryMesh().findPatchID("gammaEx3"))
     {
-        ITHACAutilities::assignBC(T, patchI, -heatFlux_gammaEx3 / k);
+        ITHACAutilities::assignBCGradient(T, patchI, -heatFlux_gammaEx3 / k);
     }
 
     if (patchI == mesh.boundaryMesh().findPatchID("gammaEx4"))
     {
-        ITHACAutilities::assignBC(T, patchI, -heatFlux_gammaEx4 / k);
+        ITHACAutilities::assignBCGradient(T, patchI, -heatFlux_gammaEx4 / k);
     }
 }
 

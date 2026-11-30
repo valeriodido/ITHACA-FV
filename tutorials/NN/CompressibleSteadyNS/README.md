@@ -248,7 +248,7 @@ It then enters a SIMPLE-like reduced iteration loop. In each iteration, the mome
                 pResidualOld = pResidual;
                 //Momentum equation phase
                 List<Eigen::MatrixXd> RedLinSysU;
-                ITHACAutilities::assignBC(U, idInl, Uinlet);
+                ITHACAutilities::assignBCValue(U, idInl, Uinlet);
                 /// nuEff calculation.
                 nueff = nut + problem->turbulence->nu();
                 fvVectorMatrix UEqnR
@@ -268,7 +268,7 @@ It then enters a SIMPLE-like reduced iteration loop. In each iteration, the mome
                 u = reducedProblem::solveLinearSys(RedLinSysU, u,
                                                    uResidual);//, "fullPivLu");//"bdcSvd");
                 problem->Umodes.reconstruct(U, u, "U");
-                ITHACAutilities::assignBC(U, idInl, Uinlet);
+                ITHACAutilities::assignBCValue(U, idInl, Uinlet);
                 fvOptions.correct(U);
                 //Energy equation phase
                 fvScalarMatrix EEqnR

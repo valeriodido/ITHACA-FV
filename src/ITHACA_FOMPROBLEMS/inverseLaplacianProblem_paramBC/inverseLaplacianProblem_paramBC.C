@@ -414,11 +414,11 @@ void inverseLaplacianProblem_paramBC::solveAdditional()
         }
         else if (patchI == mesh.boundaryMesh().findPatchID("hotSide"))
         {
-            ITHACAutilities::assignBC(Tad, patchI, homogeneousBC);
+            ITHACAutilities::assignHomogeneousBC(Tad, patchI);
         }
         else
         {
-            ITHACAutilities::assignBC(Tad, patchI, homogeneousBC);
+            ITHACAutilities::assignHomogeneousBC(Tad, patchI);
         }
     }
 #if defined(OFVER) && (OFVER == 6)

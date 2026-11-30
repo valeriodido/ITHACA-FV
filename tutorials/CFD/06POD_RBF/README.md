@@ -91,7 +91,7 @@ Inside the tutorial06 class we define the offlineSolve method according to the s
                     {
                         Uinl[0] = mu(i, 0);
                         Uinl[1] = mu(i, 1);
-                        assignBC(_U(), BCind, Uinl);
+                        ITHACAutilities::assignBCValue(_U(), BCind, Uinl);
                         counter = Ufield.size() + 1;
                         truthSolve("./ITHACAoutput/Offline/");
                     }
@@ -104,7 +104,7 @@ Inside the tutorial06 class we define the offlineSolve method according to the s
                 {
                     Uinl[0] = mu(i, 0);
                     Uinl[1] = mu(i, 1);
-                    assignBC(_U(), BCind, Uinl);
+                    ITHACAutilities::assignBCValue(_U(), BCind, Uinl);
                     truthSolve("./ITHACAoutput/Offline/");
                 }
             }
@@ -124,7 +124,7 @@ This `offlineSolve` method is just designed to compute the full order solutions 
             {
                 Uinl[0] = par(i, 0);
                 Uinl[1] = par(i, 1);
-                assignBC(_U(), BCind, Uinl);
+                ITHACAutilities::assignBCValue(_U(), BCind, Uinl);
                 truthSolve(folder);
             }
         }

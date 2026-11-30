@@ -61,7 +61,7 @@ void multField(T& f1, double alpha)
 
     for (int k = 0; k < f1BC.size(); k++)
     {
-        assignBC(f1, k, f1BC[k]);
+        assignPatchValue(f1, k, f1BC[k]);
     }
 }
 template void multField(volScalarField& f1, double alpha);
@@ -83,7 +83,7 @@ void multField(T &f1, const Eigen::VectorXd alphaVec)
 
     for (int k = 0; k < f1BC.size(); k++)
     {
-        assignBC(f1, k, f1BC[k]);
+        assignPatchValue(f1, k, f1BC[k]);
     }
 }
 template void multField(volScalarField& f1, const Eigen::VectorXd alphaVec);
@@ -103,11 +103,11 @@ void multField(PtrList<T>& f1, const Eigen::VectorXd alphaVec)
             f1v(k) *= (alphaVec[k]);
         }
 
-        f1[ith_field] = Foam2Eigen::Eigen2field(f1[ith_field], f1v);
+        f1[ith_field] = Foam2Eigen::Eigen2field(f1[ith_field], f1v, false);
 
         for (int k = 0; k < f1BC.size(); k++)
         {
-            assignBC(f1[ith_field], k, f1BC[k]);
+            assignPatchValue(f1[ith_field], k, f1BC[k]);
         }
     }
 }
@@ -142,11 +142,11 @@ void addFields(T& f1, const T& f2c, double alpha)
         }
     }
 
-    f1 = Foam2Eigen::Eigen2field(f1, f1v);
+    f1 = Foam2Eigen::Eigen2field(f1, f1v, false);
 
     for (int k = 0; k < f1BC.size(); k++)
     {
-        assignBC(f1, k, f1BC[k]);
+        assignPatchValue(f1, k, f1BC[k]);
     }
 }
 template void addFields(volScalarField& f1, const volScalarField& f2c,
@@ -291,13 +291,13 @@ void normalizeFields(
         GeometricField<Type, fvPatchField, volMesh> tmp2(fields[0].name(),
                 fields[0] * 0);
         Eigen::VectorXd vec = eigenFields.col(i) / norm;
-        tmp2 = Foam2Eigen::Eigen2field(tmp2, vec);
+        tmp2 = Foam2Eigen::Eigen2field(tmp2, vec, false);
 
         // Adjusting boundary conditions
         for (label k = 0; k < tmp2.boundaryField().size(); k++)
         {
             Eigen::MatrixXd vec = eigenFieldsBC[k].col(i) / norm;
-            assignBC(tmp2, k, vec);
+            assignPatchValue(tmp2, k, vec);
         }
 
         fields.set(i, tmp2.clone());

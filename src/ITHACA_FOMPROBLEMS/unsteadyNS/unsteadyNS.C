@@ -130,7 +130,7 @@ void unsteadyNS::truthSolve(List<scalar> mu_now, fileName folder)
                 inl[j] = timeBCoff(i * inl.size() + j, 0);
             }
 
-            assignBC(U, inletPatch(i, 0), inl);
+            ITHACAutilities::assignBCValue(U, inletPatch(i, 0), inl);
         }
     }
 
@@ -166,7 +166,7 @@ void unsteadyNS::truthSolve(List<scalar> mu_now, fileName folder)
                     inl[j] = timeBCoff(i * inl.size() + j, counter2);
                 }
 
-                assignBC(U, inletPatch(i, 0), inl);
+                ITHACAutilities::assignBCValue(U, inletPatch(i, 0), inl);
             }
 
             counter2 ++;

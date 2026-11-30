@@ -268,11 +268,21 @@ void getModes(
             GeometricField<Type, PatchField, GeoMesh>  tmp2(snapshots[0].name(),
                 snapshots[0]);
             Eigen::VectorXd vec = modesEig.col(i);
-            tmp2 = Foam2Eigen::Eigen2field(tmp2, vec, correctBC);
+            // Here the boundary conditions are not corrected (false flag), since we only correct at the end
+            tmp2 = Foam2Eigen::Eigen2field(tmp2, vec, false);
 
             for (label k = 0; k < NBC; k++)
             {
-                ITHACAutilities::assignBC(tmp2, k, modesEigBC[k].col(i));
+                ITHACAutilities::assignPatchValue(tmp2, k, modesEigBC[k].col(i));
+            }
+
+            // After the patches, which some BCs depend on (e.g. fixedGradient)
+            if constexpr (!std::is_same_v<GeoMesh, surfaceMesh>)
+            {
+                if (correctBC)
+                {
+                    tmp2.correctBoundaryConditions();
+                }
             }
 
             modes.set(i, tmp2.clone());
@@ -574,7 +584,7 @@ void getModesMemoryEfficient(
             {
                 Eigen::VectorXd bcValues = SnapMatrixBC[k] * eigenVectors.col(i);
                 bcValues = bcValues / normFactor;
-                ITHACAutilities::assignBC(modeI, k, bcValues);
+                ITHACAutilities::assignPatchValue(modeI, k, bcValues);
             }
 
             if (correctBC)
@@ -793,11 +803,20 @@ void getWeightedModes(
             GeometricField<Type, PatchField, GeoMesh> tmp2(snapshots[0].name(),
                 snapshots[0]);
             Eigen::VectorXd vec = modesEig.col(i);
-            tmp2 = Foam2Eigen::Eigen2field(tmp2, vec, correctBC);
+            tmp2 = Foam2Eigen::Eigen2field(tmp2, vec, false);
 
             for (label k = 0; k < tmp2.boundaryField().size(); k++)
             {
-                ITHACAutilities::assignBC(tmp2, k, modesEigBC[k].col(i));
+                ITHACAutilities::assignPatchValue(tmp2, k, modesEigBC[k].col(i));
+            }
+
+            // After the patches, which some BCs depend on (e.g. fixedGradient)
+            if constexpr (!std::is_same_v<GeoMesh, surfaceMesh>)
+            {
+                if (correctBC)
+                {
+                    tmp2.correctBoundaryConditions();
+                }
             }
 
             modes.set(i, tmp2.clone());
@@ -1503,12 +1522,21 @@ void getModes(
             GeometricField<Type, PatchField, GeoMesh> tmp2(snapshots[0].name(),
                 snapshots[0] * 0);
             Eigen::VectorXd vec = modesEig.col(i);
-            tmp2 = Foam2Eigen::Eigen2field(tmp2, vec, correctBC);
+            tmp2 = Foam2Eigen::Eigen2field(tmp2, vec, false);
 
             // Adjusting boundary conditions
             for (label k = 0; k < tmp2.boundaryField().size(); k++)
             {
-                ITHACAutilities::assignBC(tmp2, k, modesEigBC[k].col(i));
+                ITHACAutilities::assignPatchValue(tmp2, k, modesEigBC[k].col(i));
+            }
+
+            // After the patches, which some BCs depend on (e.g. fixedGradient)
+            if constexpr (!std::is_same_v<GeoMesh, surfaceMesh>)
+            {
+                if (correctBC)
+                {
+                    tmp2.correctBoundaryConditions();
+                }
             }
 
             modes.set(i, tmp2.clone());
@@ -1905,11 +1933,20 @@ PtrList<GeometricField<Type, PatchField, GeoMesh >> DEIMmodes(
             GeometricField<Type, PatchField, GeoMesh>  tmp2(snapshots[0].name(),
                 snapshots[0]);
             Eigen::VectorXd vec = modesEig.col(i);
-            tmp2 = Foam2Eigen::Eigen2field(tmp2, vec, correctBC);
+            tmp2 = Foam2Eigen::Eigen2field(tmp2, vec, false);
 
             for (label k = 0; k < NBC; k++)
             {
-                ITHACAutilities::assignBC(tmp2, k, modesEigBC[k].col(i));
+                ITHACAutilities::assignPatchValue(tmp2, k, modesEigBC[k].col(i));
+            }
+
+            // After the patches, which some BCs depend on (e.g. fixedGradient)
+            if constexpr (!std::is_same_v<GeoMesh, surfaceMesh>)
+            {
+                if (correctBC)
+                {
+                    tmp2.correctBoundaryConditions();
+                }
             }
 
             modes.set(i, tmp2.clone());

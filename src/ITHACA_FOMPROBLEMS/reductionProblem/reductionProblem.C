@@ -101,92 +101,16 @@ void reductionProblem::truthSolve()
     exit(0);
 }
 
-// Assign a BC for a vector field
+// Deprecated: forwards to ITHACAutilities::assignBC, which prints the warning
 void reductionProblem::assignBC(volScalarField& s, label BC_ind, double& value)
 {
-    if (s.boundaryField()[BC_ind].type() == "fixedValue"
-            || s.boundaryField()[BC_ind].type() == "processor")
-    {
-        for (label i = 0; i < s.boundaryField()[BC_ind].size(); i++)
-        {
-            s.boundaryFieldRef()[BC_ind][i] = value;
-        }
-    }
-    else if (s.boundaryField()[BC_ind].type() == "fixedGradient")
-    {
-        fixedGradientFvPatchScalarField& Tpatch =
-            refCast<fixedGradientFvPatchScalarField>(s.boundaryFieldRef()[BC_ind]);
-        scalarField& gradTpatch = Tpatch.gradient();
-        forAll(gradTpatch, faceI)
-        {
-            gradTpatch[faceI] = value;
-        }
-    }
-    else if (s.boundaryField()[BC_ind].type() == "fixedFluxPressure")
-    {
-        for (label i = 0; i < s.boundaryField()[BC_ind].size(); i++)
-        {
-            s.boundaryFieldRef()[BC_ind][i] = value;
-        }
-    }
-    else if (s.boundaryField()[BC_ind].type() == "freestream")
-    {
-        for (label i = 0; i < s.boundaryField()[BC_ind].size(); i++)
-        {
-            s.boundaryFieldRef()[BC_ind][i] = value;
-        }
-
-        freestreamFvPatchField<scalar>& Tpatch =
-            refCast<freestreamFvPatchField<scalar >> (s.boundaryFieldRef()[BC_ind]);
-        scalarField& gradTpatch = Tpatch.freestreamValue();
-        forAll(gradTpatch, faceI)
-        {
-            gradTpatch[faceI] = value;
-        }
-    }
-    else if (s.boundaryField()[BC_ind].type() == "calculated")
-    {
-        for (label i = 0; i < s.boundaryField()[BC_ind].size(); i++)
-        {
-            s.boundaryFieldRef()[BC_ind][i] = value;
-        }
-    }
-    else if (s.boundaryField()[BC_ind].type() == "empty")
-    {
-    }
+    ITHACAutilities::assignBC(s, BC_ind, value);
 }
 
-// Assign a BC for a scalar field
 void reductionProblem::assignBC(volVectorField& s, label BC_ind,
                                 Vector<double>& value)
 {
-    if (s.boundaryField()[BC_ind].type() == "fixedValue")
-    {
-        for (label i = 0; i < s.boundaryField()[BC_ind].size(); i++)
-        {
-            s.boundaryFieldRef()[BC_ind][i] = value;
-        }
-    }
-    else if (s.boundaryField()[BC_ind].type() == "fixedGradient")
-    {
-        Info << "This Feature is not implemented for this boundary condition" << endl;
-        exit(0);
-    }
-    else if (s.boundaryField()[BC_ind].type() == "freestream")
-    {
-        for (label i = 0; i < s.boundaryField()[BC_ind].size(); i++)
-        {
-            s.boundaryFieldRef()[BC_ind][i] = value;
-        }
-
-        freestreamFvPatchField<vector>& Tpatch =
-            refCast<freestreamFvPatchField<vector >> (s.boundaryFieldRef()[BC_ind]);
-        vectorField& gradTpatch = Tpatch.freestreamValue();
-        forAll(gradTpatch, faceI)
-        {
-            gradTpatch[faceI] = value;
-        }
-    }
+    ITHACAutilities::assignBC(s, BC_ind, value);
 }
 
 // Reconstruct using a Matrix of coefficients (vector field)

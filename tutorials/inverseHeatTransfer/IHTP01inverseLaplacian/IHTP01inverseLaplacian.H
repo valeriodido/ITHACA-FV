@@ -90,23 +90,23 @@ class IHTP01inverseLaplacian_paramBC: public inverseLaplacianProblem_paramBC
                 }
                 else if (patchI == mesh.boundaryMesh().findPatchID("hotSide"))
                 {
-                    ITHACAutilities::assignBC(Tad, patchI, homogeneousBC);
+                    ITHACAutilities::assignHomogeneousBC(Tad, patchI);
                 }
                 else if (patchI == mesh.boundaryMesh().findPatchID("gammaEx1"))
                 {
-                    ITHACAutilities::assignBC(Tad, patchI, -heatFlux_gammaEx1);
+                    ITHACAutilities::assignBCGradient(Tad, patchI, -heatFlux_gammaEx1);
                 }
                 else if (patchI == mesh.boundaryMesh().findPatchID("gammaEx2"))
                 {
-                    ITHACAutilities::assignBC(Tad, patchI, -heatFlux_gammaEx2);
+                    ITHACAutilities::assignBCGradient(Tad, patchI, -heatFlux_gammaEx2);
                 }
                 else if (patchI == mesh.boundaryMesh().findPatchID("gammaEx3"))
                 {
-                    ITHACAutilities::assignBC(Tad, patchI, -heatFlux_gammaEx3);
+                    ITHACAutilities::assignBCGradient(Tad, patchI, -heatFlux_gammaEx3);
                 }
                 else if (patchI == mesh.boundaryMesh().findPatchID("gammaEx4"))
                 {
-                    ITHACAutilities::assignBC(Tad, patchI, -heatFlux_gammaEx4);
+                    ITHACAutilities::assignBCGradient(Tad, patchI, -heatFlux_gammaEx4);
                 }
             }
 #if defined(OFVER) && (OFVER == 6)

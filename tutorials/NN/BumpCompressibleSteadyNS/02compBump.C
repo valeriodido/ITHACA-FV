@@ -303,7 +303,7 @@ class ReducedCompressibleSteadyNN : public ReducedCompressibleSteadyNS
                 pResidualOld = pResidual;
                 //Momentum equation phase
                 List<Eigen::MatrixXd> RedLinSysU;
-                ITHACAutilities::assignBC(U, idInl, Uinlet);
+                ITHACAutilities::assignBCValue(U, idInl, Uinlet);
                 fvVectorMatrix UEqnR
                 (
                     fvm::div(phi, U)
@@ -321,7 +321,7 @@ class ReducedCompressibleSteadyNN : public ReducedCompressibleSteadyNS
                 u = reducedProblem::solveLinearSys(RedLinSysU, u,
                                                    uResidual);//, "fullPivLu");//"bdcSvd");
                 problem->Umodes.reconstruct(U, u, "U");
-                ITHACAutilities::assignBC(U, idInl, Uinlet);
+                ITHACAutilities::assignBCValue(U, idInl, Uinlet);
                 //solve(UEqnR == -problem->getGradP(P)); //For debug purposes only, second part only useful when using uEqn_global==-getGradP
                 fvOptions.correct(U);
                 //Energy equation phase
