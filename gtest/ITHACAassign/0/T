@@ -1,0 +1,47 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      T;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 0 0 1 0 0 0];
+
+internalField   uniform 1;
+
+boundaryField
+{
+    xMin
+    {
+        type            fixedValue;
+        value           uniform 2;
+    }
+    xMax
+    {
+        type            zeroGradient;
+    }
+    yMin
+    {
+        type            fixedGradient;
+        gradient        uniform 3;
+    }
+    yMax
+    {
+        type            mixed;
+        refValue        uniform 4;
+        refGradient     uniform 5;
+        valueFraction   uniform 0.25;
+    }
+    zMin
+    {
+        type            calculated;
+        value           uniform 6;
+    }
+    zMax
+    {
+        type            fixedFluxPressure;
+        value           uniform 7;
+    }
+}

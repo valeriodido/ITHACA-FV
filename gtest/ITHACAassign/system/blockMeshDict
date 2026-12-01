@@ -1,0 +1,73 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// One block with each face as a separate patch. The number of cells and the
+// lengths differ in every direction, so that the patches have different sizes
+// (6, 8 and 12 faces) and different deltaCoeffs (4, 6 and 8)
+
+scale   1;
+
+vertices
+(
+    (0 0 0)
+    (2 0 0)
+    (2 1 0)
+    (0 1 0)
+    (0 0 0.5)
+    (2 0 0.5)
+    (2 1 0.5)
+    (0 1 0.5)
+);
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) (20 10 4) simpleGrading (1 1 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    xMin    // 6 faces
+    {
+        type patch;
+        faces ((0 4 7 3));
+    }
+    xMax    // 6 faces
+    {
+        type patch;
+        faces ((1 2 6 5));
+    }
+    yMin    // 8 faces
+    {
+        type patch;
+        faces ((0 1 5 4));
+    }
+    yMax    // 8 faces
+    {
+        type patch;
+        faces ((3 7 6 2));
+    }
+    zMin    // 12 faces
+    {
+        type patch;
+        faces ((0 3 2 1));
+    }
+    zMax    // 12 faces
+    {
+        type patch;
+        faces ((4 5 6 7));
+    }
+);
+
+mergePatchPairs
+(
+);

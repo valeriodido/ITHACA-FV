@@ -12,10 +12,7 @@
 The objective here is to generate some fields, not necessary to solve a physical problem.
 
 Vol fields (p_rgh, p): the snapshots keep the original boundary conditions of fixedFluxPressure, so that the
-POD computation (and reconstruction) checks the correct treatment of the boundary conditions. If called in the
-standard way, modes.reconstruct(...) calls correctBoundaryConditions(), which raises a fatal error in the case
-of non-initialized fixedFluxPressure. This can be an issue in the first iterations (reconstructing before the
-pressure equation has been solved) or when reconstructing from coefficients.
+POD computation (and reconstruction) checks the correct treatment of the boundary conditions.
 
 Surface fields (phi): the faces on processor patches are internal faces of the undecomposed mesh, so the
 reconstruction has to assign them from the modes. Old versions of ITHACA did not do it. This is only testable
@@ -94,8 +91,7 @@ Type toValue(const scalar s)
     if constexpr (std::is_same_v<Type, vector>)
     {
         return vector(s, -0.5 * s, 0.0);
-    }
-    else
+    } else
     {
         return s;
     }
@@ -344,17 +340,30 @@ TEST_F(ModesTest, CoefficientsHaveOneColumnPerSnapshot)
 
 // Treating the BC of p_rgh is expected to fail: no gradient info for fixedFluxPressure. The error can be
 // raised in any step of the chain (POD, projection, reconstruction), so all of them are in the checked block
-TEST_F(ModesTest, TreatingBCFailsForFixedFluxPressure)
+TEST_F(ModesTest, TreatingBCWorksForFixedFluxPressure)
 {
     PtrList<volScalarField> prgh = makeSnapshots<volScalarField>(testCase(), "p_rgh");
+    volScalarModes modes = computePOD(prgh, "p_rgh", true);
+    Eigen::MatrixXd coeffs = ITHACAutilities::getCoeffs(prgh, modes, nPODmodes);
 
-    ASSERT_THROW(
+    PtrList<volScalarField> reconstructed = reconstructAll<volScalarField>(testCase(), modes, coeffs, "p_rgh", true);
+    EXPECT_LT(ITHACAutilities::errorL2Rel(prgh, reconstructed).norm(), tolerance);
+
+    forAll(reconstructed, i)
+    {
+        forAll(reconstructed[i].boundaryField(), patchi)
         {
-            volScalarModes modes = computePOD(prgh, "p_rgh", true);
-            Eigen::MatrixXd coeffs = ITHACAutilities::getCoeffs(prgh, modes, nPODmodes);
-            reconstructAll<volScalarField>(testCase(), modes, coeffs, "p_rgh", true);
-        },
-        std::exception);
+            const auto& pf = reconstructed[i].boundaryField()[patchi];
+            if (isA<fixedFluxPressureFvPatchScalarField>(pf))
+            {
+                const scalarField& ref = prgh[i].boundaryField()[patchi];
+                EXPECT_LT(max(mag(pf - ref)), tolerance);
+                const scalarField impliedGrad = (pf - pf.patchInternalField()) * pf.patch().deltaCoeffs();
+                EXPECT_LT(max(mag(refCast<const fixedFluxPressureFvPatchScalarField>(pf).gradient() - impliedGrad)),
+                    tolerance);
+            }
+        }
+    }
 }
 
 TEST_F(ModesTest, ReconstructionIsExactWithBC)

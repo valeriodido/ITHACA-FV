@@ -1,0 +1,47 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 1 -1 0 0 0 0];
+
+internalField   uniform (1 2 3);
+
+boundaryField
+{
+    xMin
+    {
+        type            fixedValue;
+        value           uniform (4 5 6);
+    }
+    xMax
+    {
+        type            zeroGradient;
+    }
+    yMin
+    {
+        type            fixedGradient;
+        gradient        uniform (7 8 9);
+    }
+    yMax
+    {
+        type            mixed;
+        refValue        uniform (10 11 12);
+        refGradient     uniform (13 14 15);
+        valueFraction   uniform 0.25;
+    }
+    zMin
+    {
+        type            calculated;
+        value           uniform (16 17 18);
+    }
+    zMax
+    {
+        type            fixedValue;
+        value           uniform (19 20 21);
+    }
+}
