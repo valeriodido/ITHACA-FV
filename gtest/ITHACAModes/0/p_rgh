@@ -26,6 +26,12 @@ boundaryField
         value           uniform 0;
     }
 
+    lid
+    {
+        type            fixedFluxPressure;
+        value           uniform 0;
+    }
+
     frontAndBack
     {
         type empty;

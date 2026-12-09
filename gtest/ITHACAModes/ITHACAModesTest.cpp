@@ -4,6 +4,9 @@
 #include "ITHACAPOD.H"
 #include "ITHACAutilities.H"
 #include "processorFvPatch.H"
+#include "fixedGradientFvPatchFields.H"
+#include "mixedFvPatchFields.H"
+#include "fixedFluxPressureFvPatchScalarField.H"
 #include "../OpenFOAMTest.hpp"
 #include <gtest/gtest.h>
 #include <type_traits>
@@ -11,8 +14,10 @@
 /*
 The objective here is to generate some fields, not necessary to solve a physical problem.
 
-Vol fields (p_rgh, p): the snapshots keep the original boundary conditions of fixedFluxPressure, so that the
-POD computation (and reconstruction) checks the correct treatment of the boundary conditions.
+Vol fields (p, p_rgh, T, U): the snapshots keep the boundary condition types read from 0/, with non-uniform
+values on every patch, so that the POD computation (and reconstruction) checks the correct treatment of the
+boundary conditions. Between them the fields cover zeroGradient (p), fixedFluxPressure (p_rgh),
+fixedGradient (T), mixed (T, U) and fixedValue (U) patches.
 
 Surface fields (phi): the faces on processor patches are internal faces of the undecomposed mesh, so the
 reconstruction has to assign them from the modes. Old versions of ITHACA did not do it. This is only testable
@@ -80,9 +85,20 @@ struct ValueOf<GeometricField<Type, PatchField, GeoMesh>> {
     using type = Type;
 };
 
-// Name of the field (read from 0/) used for each field type
-template <class F>
-const word fieldNameOf = isSurface<F> ? "phi" : (std::is_same_v<F, volVectorField> ? "U" : "p");
+// Fields used by the typed tests: the field type and the name of the file in 0/ to read it from.
+// A tag per field (and not only per type) lets several fields of the same type, with different boundary
+// conditions, run through the same tests.
+template <class F, const char* Name>
+struct FieldTag
+{
+    using type = F;
+    static word name() { return Name; }
+};
+inline constexpr char pName[] = "p";
+inline constexpr char prghName[] = "p_rgh";
+inline constexpr char TName[] = "T";
+inline constexpr char UName[] = "U";
+inline constexpr char phiName[] = "phi";
 
 // Value of a field of type Type built from the scalar s: a vector has two different non-zero components
 template <class Type>
@@ -139,16 +155,18 @@ scalar snapshotValue(const vector& c, const label i)
 }
 
 // Sets the values of a surface field on every patch from the same function as the internal faces.
-void setBoundaryValues(fvMesh& mesh, surfaceScalarField& field, const label i)
+void setSurfaceBoundaryValues(surfaceScalarField& field, const label i)
 {
+    const fvMesh& mesh = field.mesh();
     forAll(field.boundaryFieldRef(), patchI)
     {
         fvsPatchScalarField& patchField = field.boundaryFieldRef()[patchI];
         const vectorField& faceCentres = mesh.Cf().boundaryField()[patchI];
-
         scalar sign = 1.0;
-        if (auto* procPatch = dynamic_cast<const processorFvPatch*>(&patchField.patch()))
+
+        if (isA<refCast<processorFvPatchScalarField>>(patchField))
         {
+            // On decomposed meshes, OpenFOAM keeps the original orientation on the lower rank
             sign = (procPatch->myProcNo() < procPatch->neighbProcNo()) ? 1.0 : -1.0;
         }
         forAll(patchField, faceI)
@@ -158,8 +176,56 @@ void setBoundaryValues(fvMesh& mesh, surfaceScalarField& field, const label i)
     }
 }
 
+// Sets the values of a vol field on every patch from the same function as the internal field, as a solver
+// would leave them: each snapshot is a valid field whatever the type of its boundary conditions.
+// - zeroGradient patches take the values of the neighbouring cells
+// - processor patches take the values of the cells on the other rank (mesh.C() holds their centres there)
+// - the other patches take the function at the face centres, with consistent patch data: the gradient of
+//   fixedGradient patches (fixedFluxPressure included), refValue and refGrad of mixed ones
+template <class Type>
+void setVolBoundaryValues(GeometricField<Type, fvPatchField, volMesh>& field, const label i)
+{
+    const fvMesh& mesh = field.mesh();
+    forAll(field.boundaryFieldRef(), patchI)
+    {
+        fvPatchField<Type>& pf = field.boundaryFieldRef()[patchI];
+        if (isA<emptyFvPatchField<Type>>(pf))
+        {
+            continue;
+        }
+
+        const Field<Type> internal(pf.patchInternalField());
+        if (isA<zeroGradientFvPatchField<Type>>(pf))
+        {
+            pf == internal;
+            continue;
+        }
+
+        const vectorField& centres = pf.coupled()
+            ? static_cast<const vectorField&>(mesh.C().boundaryField()[patchI])
+            : static_cast<const vectorField&>(mesh.Cf().boundaryField()[patchI]);
+        Field<Type> values(centres.size());
+        forAll(centres, faceI)
+        {
+            values[faceI] = toValue<Type>(snapshotValue(centres[faceI], i));
+        }
+        pf == values;
+
+        const Field<Type> grad((values - internal) * pf.patch().deltaCoeffs());
+        if (isA<fixedGradientFvPatchField<Type>>(pf))
+        {
+            refCast<fixedGradientFvPatchField<Type>>(pf).gradient() = grad;
+        }
+        else if (isA<mixedFvPatchField<Type>>(pf))
+        {
+            refCast<mixedFvPatchField<Type>>(pf).refValue() = values;
+            refCast<mixedFvPatchField<Type>>(pf).refGrad() = grad;
+        }
+    }
+}
+
 // nSnapshots snapshots of a vol (scalar or vector) or surface scalar field, evaluated at the cell or face centres.
-// Surface fields also get their values on every patch (processor ones included).
+// They also get their values on every patch (processor ones included), see setSurfaceBoundaryValues and setVolBoundaryValues.
 template <class F>
 PtrList<F> makeSnapshots(Case& c, const word& fieldName, const bool checkBC = true)
 {
@@ -196,7 +262,11 @@ PtrList<F> makeSnapshots(Case& c, const word& fieldName, const bool checkBC = tr
         }
         if constexpr (isSurface<F>)
         {
-            setBoundaryValues(mesh, snapshots[i], i);
+            setSurfaceBoundaryValues(snapshots[i], i);
+        }
+        else
+        {
+            setVolBoundaryValues(snapshots[i], i);
         }
     }
     return snapshots;
@@ -241,11 +311,19 @@ PtrList<F> reproduceSnapshots(Case& c, PtrList<F>& snapshots, const word& fieldN
     return reconstructAll<F>(c, modes, Eigen::MatrixXd::Identity(snapshots.size(), snapshots.size()), fieldName, treatBC);
 }
 
-// Worst relative L2 error over the snapshots. It includes the internal field and every patch, or only the
-// processor patches if onlyProcessorPatches is true. The sums are reduced exactly once per snapshot, so that
-// all the ranks do the same number of collective calls whatever their number of processor patches.
+// Parts of a field compared by relativeError
+enum class Compare
+{
+    All,                  // internal field and every patch
+    AllButMixed,          // internal field and every patch, except the mixed ones
+    ProcessorPatchesOnly  // only the processor patches
+};
+
+// Worst relative L2 error over the snapshots, on the parts of the field selected by what. The sums are reduced
+// exactly once per snapshot, so that all the ranks do the same number of collective calls whatever their number
+// of processor patches.
 template <class F>
-scalar relativeError(PtrList<F>& reference, PtrList<F>& approximation, const bool onlyProcessorPatches = false)
+scalar relativeError(PtrList<F>& reference, PtrList<F>& approximation, const Compare what = Compare::All)
 {
     using Type = typename ValueOf<F>::type;
     scalar worst = 0.0;
@@ -257,14 +335,23 @@ scalar relativeError(PtrList<F>& reference, PtrList<F>& approximation, const boo
             ref2 += sum(magSqr(ref));
         };
 
-        if (!onlyProcessorPatches)
+        if (what != Compare::ProcessorPatchesOnly)
         {
             accumulate(reference[i].primitiveField(), approximation[i].primitiveField());
         }
         forAll(reference[i].boundaryField(), patchI)
         {
             const auto& refPatch = reference[i].boundaryField()[patchI];
-            if (!onlyProcessorPatches || isA<processorFvPatch>(refPatch.patch()))
+            bool include = true;
+            if (what == Compare::ProcessorPatchesOnly)
+            {
+                include = isA<processorFvPatch>(refPatch.patch());
+            }
+            else if constexpr (isVol<F>)
+            {
+                include = (what == Compare::All) || !isA<mixedFvPatchField<Type>>(refPatch);
+            }
+            if (include)
             {
                 accumulate(refPatch, approximation[i].boundaryField()[patchI]);
             }
@@ -274,6 +361,39 @@ scalar relativeError(PtrList<F>& reference, PtrList<F>& approximation, const boo
         worst = max(worst, Foam::sqrt(diff2 / max(ref2, VSMALL)));
     }
     return worst;
+}
+
+// Checks that the patch data of the reconstructed fields agree with their values, on the patches whose
+// values reconstruction sets from the modes: the gradient of fixedGradient patches (fixedFluxPressure
+// included) is the one implied by the values, the refValue of mixed patches is the value itself. The mixed
+// check only holds before the boundary conditions are evaluated, which changes the value of a mixed patch.
+// Returns how many patches of each kind were checked, so the caller can make sure some were.
+template <class Type>
+std::pair<label, label> checkPatchData(PtrList<GeometricField<Type, fvPatchField, volMesh>>& fields, const bool evaluated)
+{
+    label nGradient = 0, nMixed = 0;
+    forAll(fields, i)
+    {
+        forAll(fields[i].boundaryField(), patchI)
+        {
+            const fvPatchField<Type>& pf = fields[i].boundaryField()[patchI];
+            SCOPED_TRACE("patch " + pf.patch().name() + ", field " + Foam::name(i));
+            if (isA<fixedGradientFvPatchField<Type>>(pf))
+            {
+                nGradient++;
+                const Field<Type> impliedGrad((pf - pf.patchInternalField()) * pf.patch().deltaCoeffs());
+                const Field<Type>& grad = refCast<const fixedGradientFvPatchField<Type>>(pf).gradient();
+                EXPECT_LT(max(mag(grad - impliedGrad)), tolerance * max(scalar(1), max(mag(impliedGrad))));
+            }
+            else if (isA<mixedFvPatchField<Type>>(pf) && !evaluated)
+            {
+                nMixed++;
+                const Field<Type>& refValue = refCast<const mixedFvPatchField<Type>>(pf).refValue();
+                EXPECT_LT(max(mag(refValue - pf)), tolerance);
+            }
+        }
+    }
+    return { returnReduce(nGradient, sumOp<label>()), returnReduce(nMixed, sumOp<label>()) };
 }
 
 // Total number of faces on processor patches (0 in a serial run)
@@ -338,8 +458,7 @@ TEST_F(ModesTest, CoefficientsHaveOneColumnPerSnapshot)
     ASSERT_EQ(coeffs.cols(), nSnapshots);
 }
 
-// Treating the BC of p_rgh is expected to fail: no gradient info for fixedFluxPressure. The error can be
-// raised in any step of the chain (POD, projection, reconstruction), so all of them are in the checked block
+// Here we check that fixedFluxPressure boundary conditions do not fail if BC correction is requested.
 TEST_F(ModesTest, TreatingBCWorksForFixedFluxPressure)
 {
     PtrList<volScalarField> prgh = makeSnapshots<volScalarField>(testCase(), "p_rgh");
@@ -386,49 +505,70 @@ TEST_F(ModesTest, ReconstructionIsExactWithoutBC)
     EXPECT_LT(ITHACAutilities::errorL2Rel(prgh, reconstructed).norm(), tolerance);
 }
 
-// Trick to run the same test for every field type
-template <class F>
+// Same as TreatingBCWorksForFixedFluxPressure, for plain fixedGradient (walls) and mixed (lid) patches.
+// The fixedGradient patches must give back the snapshots, with consistent gradients. The mixed patches are not
+// compared: evaluating them mixes refValue with the refGrad of the field read from 0/, which the modes do not
+// carry, so their values are not expected to match the snapshots after the BC treatment.
+TEST_F(ModesTest, TreatingBCWorksForFixedGradientAndMixed)
+{
+    PtrList<volScalarField> T = makeSnapshots<volScalarField>(testCase(), "T", false);
+    volScalarModes modes = computePOD(T, "T", true);
+    Eigen::MatrixXd coeffs = ITHACAutilities::getCoeffs(T, modes, nPODmodes);
+
+    PtrList<volScalarField> reconstructed = reconstructAll<volScalarField>(testCase(), modes, coeffs, "T", true);
+    EXPECT_LT(ITHACAutilities::errorL2Rel(T, reconstructed).norm(), tolerance);
+    EXPECT_LT(relativeError(T, reconstructed, Compare::AllButMixed), tolerance);
+    EXPECT_GT(checkPatchData(reconstructed, true).first, 0) << "No fixedGradient patch was checked";
+}
+
+// Trick to run the same test for every field: TypeParam is a FieldTag, with the field type and its name
+template <class Tag>
 class RoundTripTest : public ModesTest
 {
 };
 
-typedef testing::Types<volScalarField, volVectorField, surfaceScalarField> FieldTypes;
-TYPED_TEST_SUITE(RoundTripTest, FieldTypes);
+typedef testing::Types<
+    FieldTag<volScalarField, pName>,    // zeroGradient
+    FieldTag<volScalarField, prghName>, // fixedFluxPressure
+    FieldTag<volScalarField, TName>,    // fixedGradient and mixed
+    FieldTag<volVectorField, UName>,    // fixedValue and mixed
+    FieldTag<surfaceScalarField, phiName>>
+    FieldTags;
+TYPED_TEST_SUITE(RoundTripTest, FieldTags);
 
 TYPED_TEST(RoundTripTest, ReconstructionAssignsEveryPatch)
 {
-    const word fieldName = fieldNameOf<TypeParam>;
+    using F = typename TypeParam::type;
+    const word fieldName = TypeParam::name();
+    SCOPED_TRACE("field " + fieldName);
     if (Pstream::parRun())
     {
         ASSERT_GT(nProcessorFaces(this->testCase().mesh()), 0) << "The decomposed mesh has no processor faces";
     }
 
-    PtrList<TypeParam> snapshots = makeSnapshots<TypeParam>(this->testCase(), fieldName, false);
+    PtrList<F> snapshots = makeSnapshots<F>(this->testCase(), fieldName, false);
     std::vector<bool> treatBCOptions = { false };
-    if constexpr (isVol<TypeParam>)
+    if constexpr (isVol<F>)
     {
-        forAll(snapshots, i)
-        {
-            snapshots[i].correctBoundaryConditions();
-        }
         treatBCOptions.push_back(true);
     }
 
     for (const bool treatBC : treatBCOptions)
     {
         SCOPED_TRACE(treatBC ? "with BC treatment" : "without BC treatment");
-        PtrList<TypeParam> reconstructed = reproduceSnapshots(this->testCase(), snapshots, fieldName, treatBC);
+        PtrList<F> reconstructed = reproduceSnapshots(this->testCase(), snapshots, fieldName, treatBC);
 
-        // assignBC leaves the patches whose values are derived (e.g. zeroGradient) to the BC evaluation. The
-        // whole vol field is then only comparable if the reconstruction evaluates the BCs. The processor
-        // patches are always compared.
-        if (!isVol<TypeParam> || treatBC)
-        {
-            EXPECT_LT(relativeError(snapshots, reconstructed), tolerance)
-                << "Reconstruction error on the whole field is too high";
-        }
-        EXPECT_LT(relativeError(snapshots, reconstructed, true), tolerance)
+        // Every patch is assigned from the modes. Evaluating the BCs then gives back the same values, except on
+        // mixed patches (see TreatingBCWorksForFixedGradientAndMixed), which are only compared without it.
+        EXPECT_LT(relativeError(snapshots, reconstructed, treatBC ? Compare::AllButMixed : Compare::All), tolerance)
+            << "Reconstruction error on the whole field is too high";
+        EXPECT_LT(relativeError(snapshots, reconstructed, Compare::ProcessorPatchesOnly), tolerance)
             << "Reconstruction error on the processor patches is too high";
+
+        if constexpr (isVol<F>)
+        {
+            checkPatchData(reconstructed, treatBC);
+        }
     }
 }
 

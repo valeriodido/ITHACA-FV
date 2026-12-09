@@ -26,6 +26,15 @@ boundaryField
         value           uniform (0 0 0);
     }
 
+    lid
+    {
+        type            mixed;
+        refValue        uniform (0 0 0);
+        refGradient     uniform (0 0 0);
+        valueFraction   uniform 0.3;
+        value           uniform (0 0 0);
+    }
+
     frontAndBack
     {
         type empty;

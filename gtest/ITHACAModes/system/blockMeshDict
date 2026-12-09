@@ -68,8 +68,16 @@ boundary
         (
             (0 1 5 4)
             (1 2 6 5)
-            (2 3 7 6)
             (3 0 4 7)
+        );
+    }
+    // Separate top wall, so that a field can have two different BC types on the walls
+    lid
+    {
+        type wall;
+        faces
+        (
+            (2 3 7 6)
         );
     }
 );
